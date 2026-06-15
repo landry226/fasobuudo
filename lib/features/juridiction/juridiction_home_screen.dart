@@ -8,6 +8,7 @@ import '../../core/providers/requete_provider.dart';
 import '../../widgets/requete_card.dart';
 import '../auth/profile_selection_screen.dart';
 import '../profile/profile_screen.dart';
+import 'calendrier_screen.dart';
 import 'detail_requete_juridiction_screen.dart';
 
 class JuridictionHomeScreen extends StatefulWidget {
@@ -27,7 +28,7 @@ class _JuridictionHomeScreenState extends State<JuridictionHomeScreen>
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 3, vsync: this);
+    _tabCtrl = TabController(length: 4, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadData());
     _searchCtrl.addListener(() {
       setState(() => _searchQuery = _searchCtrl.text.toLowerCase().trim());
@@ -113,6 +114,7 @@ class _JuridictionHomeScreenState extends State<JuridictionHomeScreen>
             Tab(text: 'Tableau de bord'),
             Tab(text: 'Requêtes'),
             Tab(text: 'Audiences'),
+            Tab(text: 'Calendrier'),
           ],
         ),
       ),
@@ -122,6 +124,7 @@ class _JuridictionHomeScreenState extends State<JuridictionHomeScreen>
           _buildDashboard(user, stats),
           _buildRequetes(provider),
           _buildAudiences(provider),
+          CalendrierScreen(requetes: provider.requetes),
         ],
       ),
     );

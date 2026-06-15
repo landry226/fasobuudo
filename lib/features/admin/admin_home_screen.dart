@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/models/juridiction_model.dart';
@@ -11,6 +12,7 @@ import '../../core/providers/requete_provider.dart';
 import '../../core/providers/juridiction_provider.dart';
 import '../../core/services/data_service.dart';
 import '../../core/services/firestore_service.dart';
+import '../../core/services/pdf_service.dart';
 import '../../widgets/app_button.dart';
 import '../auth/profile_selection_screen.dart';
 import '../profile/profile_screen.dart';
@@ -55,6 +57,110 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
     context.read<JuridictionProvider>().charger();
   }
 
+  Future<void> _genererRapport() async {
+    final reqProvider = context.read<RequeteProvider>();
+    if (reqProvider.requetes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Aucune donnée disponible pour le rapport')),
+      );
+      return;
+    }
+
+    String? periodeChoisie;
+    await showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2)),
+            ),
+            const SizedBox(height: 16),
+            const Text('Générer un rapport',
+                style:
+                    TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            const Text('Sélectionnez la période du rapport',
+                style: TextStyle(
+                    color: AppColors.textSecondary, fontSize: 13)),
+            const SizedBox(height: 20),
+            ...[
+              ('Cette semaine', 'week'),
+              ('Ce mois', 'month'),
+              ('Ce trimestre', 'quarter'),
+              ('Cette année', 'year'),
+              ('Toutes les données', 'all'),
+            ].map((item) => ListTile(
+                  leading: const Icon(Icons.calendar_today,
+                      color: AppColors.primary, size: 20),
+                  title: Text(item.$1,
+                      style:
+                          const TextStyle(fontWeight: FontWeight.w600)),
+                  trailing:
+                      const Icon(Icons.arrow_forward_ios, size: 14),
+                  onTap: () {
+                    periodeChoisie = item.$2;
+                    Navigator.pop(_);
+                  },
+                )),
+          ],
+        ),
+      ),
+    );
+
+    if (periodeChoisie == null || !mounted) return;
+
+    final now = DateTime.now();
+    DateTime dateDebut;
+    String periodeLabel;
+
+    switch (periodeChoisie) {
+      case 'week':
+        dateDebut = now.subtract(const Duration(days: 7));
+        periodeLabel = 'Semaine courante';
+      case 'month':
+        dateDebut = DateTime(now.year, now.month, 1);
+        periodeLabel = 'Mois de ${DateFormat('MMMM yyyy', 'fr_FR').format(now)}';
+      case 'quarter':
+        final q = ((now.month - 1) ~/ 3) * 3 + 1;
+        dateDebut = DateTime(now.year, q, 1);
+        periodeLabel = 'Trimestre ${(q / 3).ceil()} - ${now.year}';
+      case 'year':
+        dateDebut = DateTime(now.year, 1, 1);
+        periodeLabel = 'Année ${now.year}';
+      default:
+        dateDebut = DateTime(2020);
+        periodeLabel = 'Toutes les données';
+    }
+
+    try {
+      await PdfService.genererRapport(
+        requetes: reqProvider.requetes,
+        periode: periodeLabel,
+        dateDebut: dateDebut,
+        dateFin: now,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur génération rapport : $e'),
+            backgroundColor: AppColors.secondary,
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _logout() async {
     await context.read<AuthProvider>().logout();
     if (mounted) {
@@ -80,6 +186,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
             onPressed: _loadData,
+          ),
+          IconButton(
+            tooltip: 'Générer un rapport PDF',
+            icon: const Icon(Icons.assessment_outlined, color: Colors.white),
+            onPressed: _genererRapport,
           ),
           IconButton(
             icon: const Icon(Icons.account_circle_outlined,

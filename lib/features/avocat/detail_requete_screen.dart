@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/models/requete_model.dart';
 import '../../core/models/juridiction_model.dart';
 import '../../core/providers/requete_provider.dart';
+import '../../core/services/document_viewer_service.dart';
 import '../../core/services/pdf_service.dart';
 import '../../widgets/status_badge.dart';
 
@@ -218,50 +219,68 @@ class DetailRequeteScreen extends StatelessWidget {
                   if (requete.documentUrl != null ||
                       requete.documentPath != null) ...[
                     _SectionTitle(title: 'Document joint'),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                            color: AppColors.primary.withOpacity(0.2)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(10),
+                    GestureDetector(
+                      onTap: requete.documentUrl != null
+                          ? () => DocumentViewerService.ouvrirDocument(
+                                context,
+                                url: requete.documentUrl!,
+                                nom: requete.documentNom,
+                              )
+                          : null,
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                              color: AppColors.primary.withOpacity(0.2)),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                _documentIcon(requete.documentNom),
+                                color: AppColors.primary,
+                                size: 24,
+                              ),
                             ),
-                            child: const Icon(Icons.picture_as_pdf,
-                                color: AppColors.primary, size: 24),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  requete.documentNom ?? 'Document joint',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 14,
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    requete.documentNom ?? 'Document joint',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 14,
+                                    ),
                                   ),
-                                ),
-                                const Text(
-                                  'Document officiel',
-                                  style: TextStyle(
-                                    color: AppColors.textSecondary,
-                                    fontSize: 12,
+                                  Text(
+                                    requete.documentUrl != null
+                                        ? 'Appuyer pour visualiser'
+                                        : 'Document en attente d\'upload',
+                                    style: const TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 12,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          const Icon(Icons.download,
-                              color: AppColors.primary),
-                        ],
+                            Icon(
+                              requete.documentUrl != null
+                                  ? Icons.open_in_new
+                                  : Icons.cloud_upload_outlined,
+                              color: AppColors.primary,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -404,6 +423,13 @@ class DetailRequeteScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  IconData _documentIcon(String? nom) {
+    final ext = nom?.split('.').last.toLowerCase() ?? '';
+    if (['jpg', 'jpeg', 'png', 'gif'].contains(ext)) return Icons.image;
+    if (ext == 'pdf') return Icons.picture_as_pdf;
+    return Icons.attach_file;
   }
 
   String _competenceLabel(CompetenceType c) {

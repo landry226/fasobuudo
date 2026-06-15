@@ -29,6 +29,10 @@ dependencies:
   printing: ^5.12.0
   # Graphiques
   fl_chart: ^0.69.0
+  # Visualisation documents & liens
+  url_launcher: ^6.3.0
+  # Calendrier
+  table_calendar: ^3.1.2
 
 dev_dependencies:
   flutter_test:

@@ -507,6 +507,334 @@ class PdfService {
         return 'Personnelle';
     }
   }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // RAPPORT PÉRIODIQUE
+  // ─────────────────────────────────────────────────────────────────────────
+
+  static Future<void> genererRapport({
+    required List<RequeteModel> requetes,
+    required String periode,
+    required DateTime dateDebut,
+    required DateTime dateFin,
+  }) async {
+    final pdf = pw.Document();
+    final font = await PdfGoogleFonts.notoSansRegular();
+    final fontBold = await PdfGoogleFonts.notoSansBold();
+
+    final fmt = DateFormat('dd/MM/yyyy', 'fr_FR');
+    final fmtLong = DateFormat('dd MMMM yyyy', 'fr_FR');
+
+    final primaryColor = PdfColor.fromHex('#006837');
+    final accentColor = PdfColor.fromHex('#D4AF37');
+    final redColor = PdfColor.fromHex('#EF1923');
+    final greyLight = PdfColor.fromHex('#F5F7FA');
+    final greyText = PdfColor.fromHex('#6C757D');
+    final darkText = PdfColor.fromHex('#1A1A2E');
+
+    // Filtrer les requêtes sur la période
+    final filtered = requetes
+        .where((r) =>
+            !r.dateDepot.isBefore(dateDebut) &&
+            !r.dateDepot.isAfter(dateFin))
+        .toList()
+      ..sort((a, b) => b.dateDepot.compareTo(a.dateDepot));
+
+    // Statistiques
+    final total = filtered.length;
+    final enAttente =
+        filtered.where((r) => r.statut == RequeteStatut.enAttente).length;
+    final enCours =
+        filtered.where((r) => r.statut == RequeteStatut.enCours).length;
+    final approuvees =
+        filtered.where((r) => r.statut == RequeteStatut.approuvee).length;
+    final rejetees =
+        filtered.where((r) => r.statut == RequeteStatut.rejetee).length;
+    final audiences =
+        filtered.where((r) => r.statut == RequeteStatut.audienceProgrammee).length;
+    final cloturees =
+        filtered.where((r) => r.statut == RequeteStatut.cloturee).length;
+
+    // Répartition par ordre juridictionnel
+    final parOrdre = <OrdreJuridictionnel, int>{};
+    for (final o in OrdreJuridictionnel.values) {
+      parOrdre[o] = filtered.where((r) => r.ordre == o).length;
+    }
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageTheme: pw.PageTheme(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(40),
+          theme: pw.ThemeData(
+            defaultTextStyle:
+                pw.TextStyle(font: font, fontSize: 10, color: darkText),
+          ),
+        ),
+        header: (context) =>
+            _buildHeader(fontBold, primaryColor, accentColor, redColor),
+        footer: (context) => _buildFooter(font, greyText, context),
+        build: (context) => [
+          pw.SizedBox(height: 20),
+
+          // Titre du rapport
+          pw.Container(
+            width: double.infinity,
+            padding:
+                const pw.EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+            decoration: pw.BoxDecoration(
+              color: primaryColor,
+              borderRadius: pw.BorderRadius.circular(8),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  'RAPPORT STATISTIQUE JUDICIAIRE',
+                  style: pw.TextStyle(
+                    font: fontBold,
+                    fontSize: 14,
+                    color: PdfColors.white,
+                    letterSpacing: 1,
+                  ),
+                ),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  'Période : $periode  •  Du ${fmtLong.format(dateDebut)} au ${fmtLong.format(dateFin)}',
+                  style: pw.TextStyle(
+                      font: font, fontSize: 10, color: accentColor),
+                ),
+                pw.SizedBox(height: 2),
+                pw.Text(
+                  'Généré le ${fmt.format(DateTime.now())}',
+                  style: pw.TextStyle(
+                      font: font,
+                      fontSize: 9,
+                      color: PdfColor.fromHex('#FFFFFF99')),
+                ),
+              ],
+            ),
+          ),
+
+          pw.SizedBox(height: 20),
+
+          // Statistiques globales
+          pw.Text(
+            'STATISTIQUES GLOBALES',
+            style: pw.TextStyle(
+                font: fontBold,
+                fontSize: 11,
+                color: primaryColor,
+                letterSpacing: 0.5),
+          ),
+          pw.SizedBox(height: 10),
+          pw.Table(
+            columnWidths: {
+              0: const pw.FlexColumnWidth(1),
+              1: const pw.FlexColumnWidth(1),
+              2: const pw.FlexColumnWidth(1),
+              3: const pw.FlexColumnWidth(1),
+            },
+            children: [
+              pw.TableRow(
+                children: [
+                  _StatBox(total.toString(), 'Total', primaryColor, font, fontBold),
+                  _StatBox(enAttente.toString(), 'En attente',
+                      PdfColor.fromHex('#FF9800'), font, fontBold),
+                  _StatBox(approuvees.toString(), 'Approuvées',
+                      PdfColor.fromHex('#4CAF50'), font, fontBold),
+                  _StatBox(rejetees.toString(), 'Rejetées',
+                      PdfColor.fromHex('#F44336'), font, fontBold),
+                ],
+              ),
+              pw.TableRow(
+                children: [
+                  _StatBox(enCours.toString(), 'En cours',
+                      PdfColor.fromHex('#2196F3'), font, fontBold),
+                  _StatBox(audiences.toString(), 'Audiences',
+                      PdfColor.fromHex('#9C27B0'), font, fontBold),
+                  _StatBox(cloturees.toString(), 'Clôturées', greyText, font, fontBold),
+                  pw.SizedBox(),
+                ],
+              ),
+            ],
+          ),
+
+          pw.SizedBox(height: 20),
+
+          // Répartition par ordre
+          pw.Text(
+            'RÉPARTITION PAR ORDRE JURIDICTIONNEL',
+            style: pw.TextStyle(
+                font: fontBold,
+                fontSize: 11,
+                color: primaryColor,
+                letterSpacing: 0.5),
+          ),
+          pw.SizedBox(height: 10),
+          pw.Container(
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColor.fromHex('#DEE2E6')),
+              borderRadius: pw.BorderRadius.circular(6),
+            ),
+            child: pw.Table(
+              columnWidths: {
+                0: const pw.FlexColumnWidth(2),
+                1: const pw.FlexColumnWidth(1),
+                2: const pw.FlexColumnWidth(1),
+              },
+              children: [
+                // En-tête
+                pw.TableRow(
+                  decoration: pw.BoxDecoration(color: greyLight),
+                  children: [
+                    _TH('Ordre juridictionnel', fontBold, darkText),
+                    _TH('Requêtes', fontBold, darkText),
+                    _TH('% du total', fontBold, darkText),
+                  ],
+                ),
+                ...parOrdre.entries.map((e) {
+                  final pct = total == 0
+                      ? '0%'
+                      : '${(e.value / total * 100).toStringAsFixed(1)}%';
+                  return pw.TableRow(
+                    children: [
+                      _TD(e.key.label, font, darkText),
+                      _TD(e.value.toString(), fontBold, primaryColor),
+                      _TD(pct, font, greyText),
+                    ],
+                  );
+                }),
+              ],
+            ),
+          ),
+
+          pw.SizedBox(height: 20),
+
+          // Liste des requêtes
+          if (filtered.isNotEmpty) ...[
+            pw.Text(
+              'LISTE DES REQUÊTES DE LA PÉRIODE (${filtered.length})',
+              style: pw.TextStyle(
+                  font: fontBold,
+                  fontSize: 11,
+                  color: primaryColor,
+                  letterSpacing: 0.5),
+            ),
+            pw.SizedBox(height: 10),
+            pw.Container(
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColor.fromHex('#DEE2E6')),
+                borderRadius: pw.BorderRadius.circular(6),
+              ),
+              child: pw.Table(
+                columnWidths: {
+                  0: const pw.FlexColumnWidth(1.2),
+                  1: const pw.FlexColumnWidth(2),
+                  2: const pw.FlexColumnWidth(1.5),
+                  3: const pw.FlexColumnWidth(1),
+                  4: const pw.FlexColumnWidth(1.2),
+                },
+                children: [
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(color: greyLight),
+                    children: [
+                      _TH('Référence', fontBold, darkText),
+                      _TH('Titre', fontBold, darkText),
+                      _TH('Avocat', fontBold, darkText),
+                      _TH('Date', fontBold, darkText),
+                      _TH('Statut', fontBold, darkText),
+                    ],
+                  ),
+                  ...filtered.asMap().entries.map((entry) {
+                    final i = entry.key;
+                    final r = entry.value;
+                    final bg = i.isEven ? PdfColors.white : greyLight;
+                    return pw.TableRow(
+                      decoration: pw.BoxDecoration(color: bg),
+                      children: [
+                        _TD(r.numeroReference, fontBold, primaryColor,
+                            size: 8),
+                        _TD(r.titre, font, darkText, size: 8),
+                        _TD('Me ${r.avocatNom}', font, greyText, size: 8),
+                        _TD(fmt.format(r.dateDepot), font, greyText,
+                            size: 8),
+                        _TD(r.statut.label, fontBold,
+                            _statutPdfColor(r.statut),
+                            size: 8),
+                      ],
+                    );
+                  }),
+                ],
+              ),
+            ),
+          ] else
+            pw.Container(
+              padding: const pw.EdgeInsets.all(20),
+              decoration: pw.BoxDecoration(
+                color: greyLight,
+                borderRadius: pw.BorderRadius.circular(8),
+              ),
+              child: pw.Center(
+                child: pw.Text(
+                  'Aucune requête sur cette période',
+                  style: pw.TextStyle(font: font, color: greyText),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    await Printing.layoutPdf(
+      onLayout: (_) async => pdf.save(),
+      name:
+          'Rapport_FASOBUUDO_${periode.replaceAll(' ', '_')}_${fmt.format(DateTime.now())}.pdf',
+    );
+  }
+}
+
+pw.Widget _StatBox(String value, String label, PdfColor color,
+    pw.Font font, pw.Font fontBold) {
+  return pw.Container(
+    margin: const pw.EdgeInsets.all(4),
+    padding: const pw.EdgeInsets.all(10),
+    decoration: pw.BoxDecoration(
+      color: PdfColors.white,
+      border: pw.Border.all(color: PdfColor.fromHex('#DEE2E6')),
+      borderRadius: pw.BorderRadius.circular(8),
+    ),
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text(value,
+            style: pw.TextStyle(
+                font: fontBold, fontSize: 22, color: color)),
+        pw.SizedBox(height: 2),
+        pw.Text(label,
+            style: pw.TextStyle(
+                font: font,
+                fontSize: 9,
+                color: PdfColor.fromHex('#6C757D'))),
+      ],
+    ),
+  );
+}
+
+pw.Widget _TH(String text, pw.Font fontBold, PdfColor color) {
+  return pw.Padding(
+    padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    child: pw.Text(text,
+        style: pw.TextStyle(font: fontBold, fontSize: 9, color: color)),
+  );
+}
+
+pw.Widget _TD(String text, pw.Font font, PdfColor color, {double size = 9}) {
+  return pw.Padding(
+    padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    child: pw.Text(text,
+        style: pw.TextStyle(font: font, fontSize: size, color: color)),
+  );
 }
 
 class _Row {

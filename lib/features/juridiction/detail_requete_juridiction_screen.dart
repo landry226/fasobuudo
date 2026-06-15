@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/models/requete_model.dart';
 import '../../core/models/juridiction_model.dart';
 import '../../core/providers/requete_provider.dart';
+import '../../core/services/document_viewer_service.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/status_badge.dart';
 import 'programmation_audience_screen.dart';
@@ -260,30 +261,75 @@ class DetailRequeteJuridictionScreen extends StatelessWidget {
                       title: 'Document joint',
                       icon: Icons.attach_file,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withOpacity(0.06),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.picture_as_pdf,
-                                  color: AppColors.primary, size: 24),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  requete.documentNom ??
-                                      'Document officiel',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w500,
-                                    fontSize: 13,
+                        GestureDetector(
+                          onTap: requete.documentUrl != null
+                              ? () => DocumentViewerService.ouvrirDocument(
+                                    context,
+                                    url: requete.documentUrl!,
+                                    nom: requete.documentNom,
+                                  )
+                              : null,
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: requete.documentUrl != null
+                                  ? AppColors.primary.withOpacity(0.06)
+                                  : AppColors.textLight.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: requete.documentUrl != null
+                                    ? AppColors.primary.withOpacity(0.2)
+                                    : AppColors.textLight.withOpacity(0.3),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _documentIcon(requete.documentNom),
+                                  color: requete.documentUrl != null
+                                      ? AppColors.primary
+                                      : AppColors.textLight,
+                                  size: 28,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        requete.documentNom ??
+                                            'Document officiel',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                      Text(
+                                        requete.documentUrl != null
+                                            ? 'Appuyer pour visualiser'
+                                            : 'Document en cours d\'upload',
+                                        style: TextStyle(
+                                          color: requete.documentUrl != null
+                                              ? AppColors.primary
+                                              : AppColors.textSecondary,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                              const Icon(Icons.open_in_new,
-                                  color: AppColors.primary, size: 18),
-                            ],
+                                Icon(
+                                  requete.documentUrl != null
+                                      ? Icons.open_in_new
+                                      : Icons.hourglass_empty,
+                                  color: requete.documentUrl != null
+                                      ? AppColors.primary
+                                      : AppColors.textLight,
+                                  size: 18,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -434,6 +480,13 @@ class DetailRequeteJuridictionScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+IconData _documentIcon(String? nom) {
+  final ext = nom?.split('.').last.toLowerCase() ?? '';
+  if (['jpg', 'jpeg', 'png', 'gif'].contains(ext)) return Icons.image;
+  if (ext == 'pdf') return Icons.picture_as_pdf;
+  return Icons.attach_file;
 }
 
 class _SectionCard extends StatelessWidget {
