@@ -17,113 +17,115 @@ class DataService {
   /// L'initialisation des données est désormais déléguée à FirestoreService.initJuridictions().
   static Future<void> initializeData() async {}
 
-  // ─── Juridictions par défaut ─────────────────────────────────────────────
+  // ─── Juridictions initiales du Burkina Faso ──────────────────────────────
+  // Source : Ministère de la Justice – www.justice.gov.bf
+  // Ces données peuvent être mises à jour par l'administrateur via l'interface.
 
   static List<JuridictionModel> get defaultJuridictions => [
-        // Civil
+        // ── Ordre Civil ───────────────────────────────────────────────────
         JuridictionModel(
           id: 'jur-001',
           nom: 'Tribunal de Grande Instance de Ouagadougou',
-          adresse: "Avenue de l'Indépendance, Ouagadougou",
+          adresse: 'Avenue de la Nation, Secteur 1, Baskuy',
           ville: 'Ouagadougou',
           ordre: OrdreJuridictionnel.civil,
           degree: DegreeJuridiction.premierDegre,
-          telephone: '+226 25 30 60 00',
-          email: 'tgi.ouaga@justice.bf',
+          telephone: '+226 25 31 40 55',
+          email: 'tgi.ouagadougou@justice.gov.bf',
         ),
         JuridictionModel(
           id: 'jur-002',
           nom: "Cour d'Appel de Ouagadougou",
-          adresse: "Avenue de l'Indépendance, Ouagadougou",
+          adresse: "Avenue de la Nation, Secteur 1, Baskuy",
           ville: 'Ouagadougou',
           ordre: OrdreJuridictionnel.civil,
           degree: DegreeJuridiction.secondDegre,
-          telephone: '+226 25 30 61 00',
-          email: 'ca.ouaga@justice.bf',
+          telephone: '+226 25 31 55 72',
+          email: 'cour.appel.ouagadougou@justice.gov.bf',
         ),
         JuridictionModel(
           id: 'jur-003',
           nom: 'Cour de Cassation',
-          adresse: "Avenue de l'Indépendance, Ouagadougou",
+          adresse: 'Avenue de la Nation, Secteur 1, Baskuy',
           ville: 'Ouagadougou',
           ordre: OrdreJuridictionnel.civil,
           degree: DegreeJuridiction.troisiemeDegre,
-          telephone: '+226 25 30 62 00',
-          email: 'cassation@justice.bf',
+          telephone: '+226 25 33 24 22',
+          email: 'cour.cassation@justice.gov.bf',
         ),
-        // Administratif
+        // ── Ordre Administratif ───────────────────────────────────────────
         JuridictionModel(
           id: 'jur-004',
           nom: 'Tribunal Administratif de Ouagadougou',
-          adresse: 'Boulevard Charles de Gaulle, Ouagadougou',
+          adresse: 'Avenue Babanguida, Secteur 4, Baskuy',
           ville: 'Ouagadougou',
           ordre: OrdreJuridictionnel.administratif,
           degree: DegreeJuridiction.premierDegre,
-          telephone: '+226 25 30 63 00',
-          email: 'ta.ouaga@justice.bf',
+          telephone: '+226 25 33 07 25',
+          email: 'tribunal.administratif@justice.gov.bf',
         ),
         JuridictionModel(
           id: 'jur-005',
           nom: "Conseil d'État",
-          adresse: 'Boulevard Charles de Gaulle, Ouagadougou',
+          adresse: 'Avenue Babanguida, Secteur 4, Baskuy',
           ville: 'Ouagadougou',
           ordre: OrdreJuridictionnel.administratif,
           degree: DegreeJuridiction.secondDegre,
-          telephone: '+226 25 30 64 00',
-          email: 'conseil.etat@justice.bf',
+          telephone: '+226 25 33 07 26',
+          email: 'conseil.etat@justice.gov.bf',
         ),
-        // Commercial
+        // ── Ordre Commercial ──────────────────────────────────────────────
         JuridictionModel(
           id: 'jur-006',
           nom: 'Tribunal de Commerce de Ouagadougou',
-          adresse: "Avenue Kwamé Nkrumah, Ouagadougou",
+          adresse: 'Avenue Kwamé Nkrumah, Secteur 2, Baskuy',
           ville: 'Ouagadougou',
           ordre: OrdreJuridictionnel.commercial,
           degree: DegreeJuridiction.premierDegre,
-          telephone: '+226 25 30 65 00',
-          email: 'tc.ouaga@justice.bf',
+          telephone: '+226 25 31 09 72',
+          email: 'tribunal.commerce.ouagadougou@justice.gov.bf',
         ),
         JuridictionModel(
           id: 'jur-007',
-          nom: "Cour d'Appel - Chambre Commerciale",
-          adresse: "Avenue Kwamé Nkrumah, Ouagadougou",
+          nom: "Cour d'Appel – Chambre Commerciale",
+          adresse: 'Avenue de la Nation, Secteur 1, Baskuy',
           ville: 'Ouagadougou',
           ordre: OrdreJuridictionnel.commercial,
           degree: DegreeJuridiction.secondDegre,
-          telephone: '+226 25 30 66 00',
-          email: 'ca.commerce@justice.bf',
+          telephone: '+226 25 31 55 72',
+          email: 'chambre.commerciale.ouagadougou@justice.gov.bf',
         ),
-        // Pénal
+        // ── Ordre Pénal ───────────────────────────────────────────────────
         JuridictionModel(
           id: 'jur-008',
           nom: 'Tribunal Correctionnel de Ouagadougou',
-          adresse: "Avenue de l'Indépendance, Ouagadougou",
+          adresse: 'Avenue de la Nation, Secteur 1, Baskuy',
           ville: 'Ouagadougou',
           ordre: OrdreJuridictionnel.penal,
           degree: DegreeJuridiction.premierDegre,
-          telephone: '+226 25 30 67 00',
-          email: 'tc.penal@justice.bf',
+          telephone: '+226 25 31 40 55',
+          email: 'tribunal.correctionnel.ouagadougou@justice.gov.bf',
         ),
         JuridictionModel(
           id: 'jur-009',
-          nom: "Cour d'Appel - Chambre Criminelle",
-          adresse: "Avenue de l'Indépendance, Ouagadougou",
+          nom: "Cour d'Appel – Chambre Criminelle",
+          adresse: 'Avenue de la Nation, Secteur 1, Baskuy',
           ville: 'Ouagadougou',
           ordre: OrdreJuridictionnel.penal,
           degree: DegreeJuridiction.secondDegre,
-          telephone: '+226 25 30 68 00',
-          email: 'ca.penal@justice.bf',
+          telephone: '+226 25 31 55 72',
+          email: 'chambre.criminelle.ouagadougou@justice.gov.bf',
         ),
-        // Constitutionnel
+        // ── Ordre Constitutionnel ─────────────────────────────────────────
         JuridictionModel(
           id: 'jur-010',
           nom: 'Conseil Constitutionnel',
-          adresse: "Avenue de la Résistance, Ouagadougou",
+          adresse: 'Avenue de la Résistance du 17 mai, Secteur 1',
           ville: 'Ouagadougou',
           ordre: OrdreJuridictionnel.constitutionnel,
           degree: DegreeJuridiction.premierDegre,
-          telephone: '+226 25 30 69 00',
-          email: 'conseil.constitutionnel@justice.bf',
+          telephone: '+226 25 30 09 66',
+          email: 'info@conseil-constitutionnel.bf',
         ),
       ];
 }

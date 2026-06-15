@@ -48,10 +48,10 @@ class _SplashScreenState extends State<SplashScreen>
 
   Future<void> _init() async {
     await DataService.initializeData();
-    await context.read<JuridictionProvider>().charger();
-    await context.read<AuthProvider>().checkAuth();
-
-    await Future.delayed(const Duration(milliseconds: 2000));
+    await Future.wait([
+      context.read<JuridictionProvider>().charger(),
+      context.read<AuthProvider>().checkAuth(),
+    ]);
 
     if (!mounted) return;
     final auth = context.read<AuthProvider>();

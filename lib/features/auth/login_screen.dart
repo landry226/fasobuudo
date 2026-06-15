@@ -142,23 +142,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _fillDemo() {
-    switch (widget.role) {
-      case UserRole.avocat:
-        _emailCtrl.text = 'avocat@barreau.bf';
-        _pwdCtrl.text = 'demo123';
-        break;
-      case UserRole.greffier:
-        _emailCtrl.text = 'greffier@justice.bf';
-        _pwdCtrl.text = 'demo123';
-        break;
-      case UserRole.admin:
-        _emailCtrl.text = 'admin@fasobuudo.bf';
-        _pwdCtrl.text = 'demo123';
-        break;
-    }
-  }
-
   @override
   void dispose() {
     _emailCtrl.dispose();
@@ -318,19 +301,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       isLoading: auth.isLoading,
                       icon: const Icon(Icons.login, size: 18),
                     ),
-                    const SizedBox(height: 12),
-
-                    // Bouton démo
-                    Center(
-                      child: TextButton.icon(
-                        onPressed: _fillDemo,
-                        icon: const Icon(Icons.flash_on, size: 16),
-                        label: const Text('Remplir avec les données démo'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.accent,
-                        ),
-                      ),
-                    ),
                     const SizedBox(height: 24),
 
                     if (widget.role != UserRole.admin) ...[
@@ -363,48 +333,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ],
 
-                    // Info démo
-                    const SizedBox(height: 24),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withOpacity(0.06),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                            color: AppColors.primary.withOpacity(0.2)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Row(
-                            children: [
-                              Icon(Icons.info_outline,
-                                  size: 15, color: AppColors.primary),
-                              SizedBox(width: 6),
-                              Text(
-                                'Comptes de démonstration',
-                                style: TextStyle(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          _demoInfo('Avocat', 'avocat@barreau.bf'),
-                          _demoInfo('Greffier', 'greffier@justice.bf'),
-                          _demoInfo('Admin', 'admin@fasobuudo.bf'),
-                          const Text(
-                            'Mot de passe: tout texte (démo)',
-                            style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 11,
-                                fontStyle: FontStyle.italic),
-                          ),
-                        ],
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -415,14 +343,4 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _demoInfo(String role, String email) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Text(
-        '$role: $email',
-        style: const TextStyle(
-            color: AppColors.textSecondary, fontSize: 12),
-      ),
-    );
-  }
 }

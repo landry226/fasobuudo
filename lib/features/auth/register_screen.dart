@@ -138,17 +138,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 24),
 
               _label('Nom de famille'),
-              _field(_nomCtrl, 'OUEDRAOGO', Icons.person_outline,
+              _field(_nomCtrl, 'Votre nom de famille', Icons.person_outline,
                   validator: _required),
               const SizedBox(height: 16),
 
               _label('Prénom(s)'),
-              _field(_prenomCtrl, 'Ablassé', Icons.person,
+              _field(_prenomCtrl, 'Vos prénoms', Icons.person,
                   validator: _required),
               const SizedBox(height: 16),
 
               _label('Email professionnel'),
-              _field(_emailCtrl, 'votre@email.com', Icons.email_outlined,
+              _field(_emailCtrl, 'prenom.nom@domaine.bf', Icons.email_outlined,
                   keyboardType: TextInputType.emailAddress,
                   validator: (v) {
                 if (v == null || v.isEmpty) return 'Champ requis';
@@ -158,7 +158,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 16),
 
               _label('Téléphone'),
-              _field(_telCtrl, '+226 70 00 00 00', Icons.phone_outlined,
+              _field(_telCtrl, '+226 XX XX XX XX', Icons.phone_outlined,
                   keyboardType: TextInputType.phone,
                   validator: _required),
               const SizedBox(height: 16),
@@ -168,7 +168,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   : 'N° Matricule Greffier'),
               _field(
                 _matriculeCtrl,
-                widget.role == UserRole.avocat ? 'BAR-2024-001' : 'GREFF-2024-001',
+                widget.role == UserRole.avocat
+                    ? 'Numéro de matricule du Barreau'
+                    : 'Numéro de matricule Greffier',
                 Icons.badge_outlined,
                 validator: _required,
               ),
