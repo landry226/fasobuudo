@@ -1,0 +1,80 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── Fonctions utilitaires ─────────────────────────────────────────────
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return request.auth.uid == uid;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasRole(role) {
+      return isAuthenticated() && getUserData().role == role;
+    }
+
+    // Rôles : 0 = avocat, 1 = greffier, 2 = admin
+    function isAvocat()   { return hasRole(0); }
+    function isGreffier() { return hasRole(1); }
+    function isAdmin()    { return hasRole(2); }
+    function isStaff()    { return isGreffier() || isAdmin(); }
+
+    // ─── /users/{uid} ────────────────────────────────────────────────────────
+
+    match /users/{uid} {
+      // L'utilisateur peut lire son propre profil. Le staff peut lire tous les profils.
+      allow read: if isOwner(uid) || isStaff();
+      // Création lors de l'inscription (l'utilisateur écrit son propre profil).
+      allow create: if isAuthenticated() && isOwner(uid);
+      // Mise à jour limitée à l'utilisateur lui-même ou à l'admin.
+      allow update: if isOwner(uid) || isAdmin();
+      // Suppression réservée à l'admin.
+      allow delete: if isAdmin();
+    }
+
+    // ─── /juridictions/{id} ──────────────────────────────────────────────────
+
+    match /juridictions/{id} {
+      // Tout utilisateur authentifié peut lire la liste des juridictions.
+      allow read: if isAuthenticated();
+      // Seul l'admin peut créer, modifier ou supprimer une juridiction.
+      allow write: if isAdmin();
+    }
+
+    // ─── /requetes/{id} ──────────────────────────────────────────────────────
+
+    match /requetes/{id} {
+      // Lecture :
+      // - L'avocat auteur de la requête.
+      // - Le greffier de la juridiction concernée.
+      // - L'admin.
+      allow read: if isAuthenticated() && (
+        resource.data.avocatId == request.auth.uid ||
+        isStaff()
+      );
+
+      // Création : uniquement par un avocat authentifié pour ses propres requêtes.
+      allow create: if isAvocat() &&
+        request.resource.data.avocatId == request.auth.uid;
+
+      // Mise à jour :
+      // - L'avocat ne peut modifier que ses propres requêtes en statut "enAttente" (0).
+      // - Le greffier et l'admin peuvent mettre à jour toutes les requêtes.
+      allow update: if isStaff() || (
+        isAvocat() &&
+        resource.data.avocatId == request.auth.uid &&
+        resource.data.statut == 0
+      );
+
+      // Suppression : réservée à l'admin.
+      allow delete: if isAdmin();
+    }
+  }
+}
