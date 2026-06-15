@@ -21,17 +21,23 @@ class _JuridictionHomeScreenState extends State<JuridictionHomeScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabCtrl;
   RequeteStatut? _filtre;
+  final _searchCtrl = TextEditingController();
+  String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
     _tabCtrl = TabController(length: 3, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadData());
+    _searchCtrl.addListener(() {
+      setState(() => _searchQuery = _searchCtrl.text.toLowerCase().trim());
+    });
   }
 
   @override
   void dispose() {
     _tabCtrl.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -58,8 +64,15 @@ class _JuridictionHomeScreenState extends State<JuridictionHomeScreen>
 
   List<RequeteModel> _filteredRequetes(
       List<RequeteModel> all, RequeteStatut? statut) {
-    if (statut == null) return all;
-    return all.where((r) => r.statut == statut).toList();
+    var result = statut == null ? all : all.where((r) => r.statut == statut).toList();
+    if (_searchQuery.isNotEmpty) {
+      result = result.where((r) =>
+          r.titre.toLowerCase().contains(_searchQuery) ||
+          r.avocatNom.toLowerCase().contains(_searchQuery) ||
+          r.numeroReference.toLowerCase().contains(_searchQuery) ||
+          r.avocatMatricule.toLowerCase().contains(_searchQuery)).toList();
+    }
+    return result;
   }
 
   @override
@@ -273,11 +286,46 @@ class _JuridictionHomeScreenState extends State<JuridictionHomeScreen>
 
     return Column(
       children: [
+        Container(
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          child: TextField(
+            controller: _searchCtrl,
+            decoration: InputDecoration(
+              hintText: 'Rechercher par titre, avocat, référence...',
+              hintStyle: const TextStyle(fontSize: 13, color: AppColors.textLight),
+              prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.textSecondary),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear, size: 18),
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                    )
+                  : null,
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.textLight.withOpacity(0.5)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.textLight.withOpacity(0.5)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: AppColors.primary),
+              ),
+              filled: true,
+              fillColor: AppColors.background,
+            ),
+          ),
+        ),
         // Filtres
         Container(
           color: Colors.white,
-          padding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -292,32 +340,28 @@ class _JuridictionHomeScreenState extends State<JuridictionHomeScreen>
                   label: 'En attente',
                   selected: _filtre == RequeteStatut.enAttente,
                   color: AppColors.statusEnAttente,
-                  onTap: () => setState(
-                      () => _filtre = RequeteStatut.enAttente),
+                  onTap: () => setState(() => _filtre = RequeteStatut.enAttente),
                 ),
                 const SizedBox(width: 6),
                 _FilterChip(
                   label: 'Approuvées',
                   selected: _filtre == RequeteStatut.approuvee,
                   color: AppColors.statusApprouvee,
-                  onTap: () => setState(
-                      () => _filtre = RequeteStatut.approuvee),
+                  onTap: () => setState(() => _filtre = RequeteStatut.approuvee),
                 ),
                 const SizedBox(width: 6),
                 _FilterChip(
                   label: 'Rejetées',
                   selected: _filtre == RequeteStatut.rejetee,
                   color: AppColors.statusRejetee,
-                  onTap: () => setState(
-                      () => _filtre = RequeteStatut.rejetee),
+                  onTap: () => setState(() => _filtre = RequeteStatut.rejetee),
                 ),
                 const SizedBox(width: 6),
                 _FilterChip(
                   label: 'Clôturées',
                   selected: _filtre == RequeteStatut.cloturee,
                   color: AppColors.textSecondary,
-                  onTap: () => setState(
-                      () => _filtre = RequeteStatut.cloturee),
+                  onTap: () => setState(() => _filtre = RequeteStatut.cloturee),
                 ),
               ],
             ),
@@ -329,10 +373,29 @@ class _JuridictionHomeScreenState extends State<JuridictionHomeScreen>
           child: provider.isLoading
               ? const Center(child: CircularProgressIndicator())
               : filtrees.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'Aucune requête',
-                        style: TextStyle(color: AppColors.textSecondary),
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.search_off,
+                              size: 56, color: AppColors.primary.withOpacity(0.3)),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Aucun résultat',
+                            style: TextStyle(color: AppColors.textSecondary),
+                          ),
+                          if (_searchQuery.isNotEmpty || _filtre != null)
+                            TextButton(
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() {
+                                  _searchQuery = '';
+                                  _filtre = null;
+                                });
+                              },
+                              child: const Text('Effacer les filtres'),
+                            ),
+                        ],
                       ),
                     )
                   : RefreshIndicator(

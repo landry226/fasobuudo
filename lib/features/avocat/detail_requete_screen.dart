@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/models/requete_model.dart';
 import '../../core/models/juridiction_model.dart';
 import '../../core/providers/requete_provider.dart';
+import '../../core/services/pdf_service.dart';
 import '../../widgets/status_badge.dart';
 
 class DetailRequeteScreen extends StatelessWidget {
@@ -50,6 +51,21 @@ class DetailRequeteScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _telechargerPdf(BuildContext context) async {
+    try {
+      await PdfService.genererRecuRequete(requete);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur génération PDF : $e'),
+            backgroundColor: AppColors.secondary,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final fmt = DateFormat('dd/MM/yyyy à HH:mm', 'fr_FR');
@@ -57,6 +73,13 @@ class DetailRequeteScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _telechargerPdf(context),
+        icon: const Icon(Icons.picture_as_pdf),
+        label: const Text('Télécharger PDF'),
+        backgroundColor: AppColors.accent,
+        foregroundColor: Colors.white,
+      ),
       body: CustomScrollView(
         slivers: [
           SliverAppBar(

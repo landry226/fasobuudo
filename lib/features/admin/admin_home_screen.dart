@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
@@ -121,6 +122,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
 
   Widget _buildDashboard(
       user, Map<String, int> stats, JuridictionProvider jurProvider) {
+    final reqProvider = context.watch<RequeteProvider>();
     return RefreshIndicator(
       onRefresh: () async => _loadData(),
       child: ListView(
@@ -164,8 +166,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
                       ),
                       const Text(
                         'Supervision nationale',
-                        style:
-                            TextStyle(color: Colors.white70, fontSize: 13),
+                        style: TextStyle(color: Colors.white70, fontSize: 13),
                       ),
                     ],
                   ),
@@ -231,11 +232,41 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
 
-          // Répartition par ordre
+          // Graphique camembert
+          if (stats['total']! > 0) ...[
+            const Text(
+              'Répartition par statut',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            _StatutPieChart(stats: stats),
+            const SizedBox(height: 24),
+          ],
+
+          // Graphique barres par ordre juridictionnel
+          if (reqProvider.requetes.isNotEmpty) ...[
+            const Text(
+              'Requêtes par ordre juridictionnel',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            _OrdreBarChart(requetes: reqProvider.requetes),
+            const SizedBox(height: 24),
+          ],
+
+          // Barres juridictions
           const Text(
-            'Requêtes par ordre juridictionnel',
+            'Juridictions enregistrées',
             style: TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 16,
@@ -811,6 +842,328 @@ class _RoleFilterChip extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _StatutPieChart extends StatefulWidget {
+  final Map<String, int> stats;
+  const _StatutPieChart({required this.stats});
+
+  @override
+  State<_StatutPieChart> createState() => _StatutPieChartState();
+}
+
+class _StatutPieChartState extends State<_StatutPieChart> {
+  int _touched = -1;
+
+  static const _colors = [
+    AppColors.statusEnAttente,
+    AppColors.statusEnCours,
+    AppColors.statusApprouvee,
+    AppColors.statusRejetee,
+    AppColors.statusAudience,
+    AppColors.textSecondary,
+  ];
+
+  static const _labels = [
+    'En attente',
+    'En cours',
+    'Approuvées',
+    'Rejetées',
+    'Audiences',
+    'Clôturées',
+  ];
+
+  List<int> get _values => [
+        widget.stats['enAttente'] ?? 0,
+        widget.stats['enCours'] ?? 0,
+        widget.stats['approuvees'] ?? 0,
+        widget.stats['rejetees'] ?? 0,
+        widget.stats['audiences'] ?? 0,
+        widget.stats['cloturees'] ?? 0,
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final values = _values;
+    final total = values.fold(0, (a, b) => a + b);
+    if (total == 0) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            height: 160,
+            width: 160,
+            child: PieChart(
+              PieChartData(
+                pieTouchData: PieTouchData(
+                  touchCallback: (FlTouchEvent event, pieTouchResponse) {
+                    setState(() {
+                      if (!event.isInterestedForInteractions ||
+                          pieTouchResponse == null ||
+                          pieTouchResponse.touchedSection == null) {
+                        _touched = -1;
+                      } else {
+                        _touched = pieTouchResponse
+                            .touchedSection!.touchedSectionIndex;
+                      }
+                    });
+                  },
+                ),
+                sections: values.asMap().entries
+                    .where((e) => e.value > 0)
+                    .map((e) {
+                  final isTouched = e.key == _touched;
+                  final pct = (e.value / total * 100).toStringAsFixed(1);
+                  return PieChartSectionData(
+                    value: e.value.toDouble(),
+                    color: _colors[e.key],
+                    radius: isTouched ? 68 : 58,
+                    title: isTouched ? '$pct%' : '',
+                    titleStyle: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                    borderSide: isTouched
+                        ? const BorderSide(color: Colors.white, width: 2)
+                        : BorderSide.none,
+                  );
+                }).toList(),
+                sectionsSpace: 2,
+                centerSpaceRadius: 28,
+              ),
+            ),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: values.asMap().entries
+                  .where((e) => e.value > 0)
+                  .map((e) => _LegendItem(
+                        color: _colors[e.key],
+                        label: _labels[e.key],
+                        count: e.value,
+                        total: total,
+                      ))
+                  .toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LegendItem extends StatelessWidget {
+  final Color color;
+  final String label;
+  final int count;
+  final int total;
+  const _LegendItem({
+    required this.color,
+    required this.label,
+    required this.count,
+    required this.total,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = total == 0 ? 0.0 : count / total * 100;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 11, color: AppColors.textPrimary),
+            ),
+          ),
+          Text(
+            '$count (${pct.toStringAsFixed(0)}%)',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OrdreBarChart extends StatelessWidget {
+  final List<RequeteModel> requetes;
+  const _OrdreBarChart({required this.requetes});
+
+  static const _ordreColors = [
+    AppColors.civil,
+    AppColors.administratif,
+    AppColors.commercial,
+    AppColors.penal,
+    AppColors.constitutionnel,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = OrdreJuridictionnel.values.map((o) {
+      return requetes.where((r) => r.ordre == o).length.toDouble();
+    }).toList();
+
+    final maxVal = counts.fold(0.0, (a, b) => a > b ? a : b);
+    if (maxVal == 0) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          SizedBox(
+            height: 160,
+            child: BarChart(
+              BarChartData(
+                alignment: BarChartAlignment.spaceAround,
+                maxY: (maxVal * 1.3).ceilToDouble(),
+                barTouchData: BarTouchData(
+                  touchTooltipData: BarTouchTooltipData(
+                    getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                      return BarTooltipItem(
+                        '${rod.toY.toInt()} requête(s)',
+                        const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                titlesData: FlTitlesData(
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      getTitlesWidget: (value, meta) {
+                        const labels = ['Civil', 'Admin.', 'Com.', 'Pénal', 'Const.'];
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            labels[value.toInt()],
+                            style: const TextStyle(
+                              fontSize: 9,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 28,
+                      getTitlesWidget: (value, meta) {
+                        if (value == meta.max) return const SizedBox.shrink();
+                        return Text(
+                          value.toInt().toString(),
+                          style: const TextStyle(
+                            fontSize: 9,
+                            color: AppColors.textSecondary,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                ),
+                borderData: FlBorderData(show: false),
+                gridData: const FlGridData(
+                  drawVerticalLine: false,
+                  horizontalInterval: 1,
+                ),
+                barGroups: counts.asMap().entries.map((e) {
+                  return BarChartGroupData(
+                    x: e.key,
+                    barRods: [
+                      BarChartRodData(
+                        toY: e.value,
+                        color: _ordreColors[e.key],
+                        width: 24,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(6),
+                        ),
+                      ),
+                    ],
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            alignment: WrapAlignment.center,
+            children: OrdreJuridictionnel.values.asMap().entries.map((e) {
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: _ordreColors[e.key],
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    e.value.shortLabel,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              );
+            }).toList(),
+          ),
+        ],
       ),
     );
   }

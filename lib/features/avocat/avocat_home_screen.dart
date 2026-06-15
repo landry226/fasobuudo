@@ -20,11 +20,23 @@ class AvocatHomeScreen extends StatefulWidget {
 
 class _AvocatHomeScreenState extends State<AvocatHomeScreen> {
   int _selectedTab = 0;
+  final _searchCtrl = TextEditingController();
+  String _searchQuery = '';
+  RequeteStatut? _filtreStatut;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadData());
+    _searchCtrl.addListener(() {
+      setState(() => _searchQuery = _searchCtrl.text.toLowerCase().trim());
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   void _loadData() {
@@ -306,40 +318,178 @@ class _AvocatHomeScreenState extends State<AvocatHomeScreen> {
     );
   }
 
+  List<RequeteModel> _applyFilters(List<RequeteModel> all) {
+    var result = all;
+    if (_filtreStatut != null) {
+      result = result.where((r) => r.statut == _filtreStatut).toList();
+    }
+    if (_searchQuery.isNotEmpty) {
+      result = result.where((r) =>
+          r.titre.toLowerCase().contains(_searchQuery) ||
+          r.numeroReference.toLowerCase().contains(_searchQuery) ||
+          r.juridictionNom.toLowerCase().contains(_searchQuery) ||
+          r.description.toLowerCase().contains(_searchQuery)).toList();
+    }
+    return result;
+  }
+
   Widget _buildMesRequetes(RequeteProvider provider) {
     if (provider.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (provider.requetes.isEmpty) {
-      return _EmptyState(
-        onTap: () async {
-          final r = await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const NouvelleRequeteScreen()),
-          );
-          if (r == true) _loadData();
-        },
-      );
-    }
-    return RefreshIndicator(
-      onRefresh: () async => _loadData(),
-      child: ListView.builder(
-        itemCount: provider.requetes.length,
-        padding: const EdgeInsets.only(top: 8, bottom: 80),
-        itemBuilder: (_, i) => RequeteCard(
-          requete: provider.requetes[i],
-          onTap: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) =>
-                    DetailRequeteScreen(requete: provider.requetes[i]),
+    final filtrees = _applyFilters(provider.requetes);
+    return Column(
+      children: [
+        // Barre de recherche
+        Container(
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+          child: TextField(
+            controller: _searchCtrl,
+            decoration: InputDecoration(
+              hintText: 'Rechercher par titre, référence, juridiction...',
+              hintStyle: const TextStyle(fontSize: 13, color: AppColors.textLight),
+              prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.textSecondary),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear, size: 18),
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                    )
+                  : null,
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.textLight.withOpacity(0.5)),
               ),
-            );
-            _loadData();
-          },
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.textLight.withOpacity(0.5)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: AppColors.primary),
+              ),
+              filled: true,
+              fillColor: AppColors.background,
+            ),
+          ),
         ),
-      ),
+        // Filtres par statut
+        Container(
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _StatutChip(
+                  label: 'Toutes',
+                  selected: _filtreStatut == null,
+                  color: AppColors.primary,
+                  onTap: () => setState(() => _filtreStatut = null),
+                ),
+                const SizedBox(width: 6),
+                _StatutChip(
+                  label: 'En attente',
+                  selected: _filtreStatut == RequeteStatut.enAttente,
+                  color: AppColors.statusEnAttente,
+                  onTap: () => setState(() => _filtreStatut = RequeteStatut.enAttente),
+                ),
+                const SizedBox(width: 6),
+                _StatutChip(
+                  label: 'En cours',
+                  selected: _filtreStatut == RequeteStatut.enCours,
+                  color: AppColors.statusEnCours,
+                  onTap: () => setState(() => _filtreStatut = RequeteStatut.enCours),
+                ),
+                const SizedBox(width: 6),
+                _StatutChip(
+                  label: 'Approuvées',
+                  selected: _filtreStatut == RequeteStatut.approuvee,
+                  color: AppColors.statusApprouvee,
+                  onTap: () => setState(() => _filtreStatut = RequeteStatut.approuvee),
+                ),
+                const SizedBox(width: 6),
+                _StatutChip(
+                  label: 'Audiences',
+                  selected: _filtreStatut == RequeteStatut.audienceProgrammee,
+                  color: AppColors.statusAudience,
+                  onTap: () => setState(() => _filtreStatut = RequeteStatut.audienceProgrammee),
+                ),
+                const SizedBox(width: 6),
+                _StatutChip(
+                  label: 'Rejetées',
+                  selected: _filtreStatut == RequeteStatut.rejetee,
+                  color: AppColors.statusRejetee,
+                  onTap: () => setState(() => _filtreStatut = RequeteStatut.rejetee),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const Divider(height: 1),
+        // Liste filtrée
+        Expanded(
+          child: provider.requetes.isEmpty
+              ? _EmptyState(
+                  onTap: () async {
+                    final r = await Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const NouvelleRequeteScreen()),
+                    );
+                    if (r == true) _loadData();
+                  },
+                )
+              : filtrees.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.search_off,
+                              size: 56, color: AppColors.primary.withOpacity(0.3)),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Aucun résultat',
+                            style: TextStyle(color: AppColors.textSecondary, fontSize: 15),
+                          ),
+                          const SizedBox(height: 6),
+                          TextButton(
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() {
+                                _searchQuery = '';
+                                _filtreStatut = null;
+                              });
+                            },
+                            child: const Text('Effacer les filtres'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: () async => _loadData(),
+                      child: ListView.builder(
+                        itemCount: filtrees.length,
+                        padding: const EdgeInsets.only(top: 8, bottom: 80),
+                        itemBuilder: (_, i) => RequeteCard(
+                          requete: filtrees[i],
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => DetailRequeteScreen(requete: filtrees[i]),
+                              ),
+                            );
+                            _loadData();
+                          },
+                        ),
+                      ),
+                    ),
+        ),
+      ],
     );
   }
 }
@@ -455,6 +605,42 @@ class _AudienceItem extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _StatutChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final Color color;
+  final VoidCallback onTap;
+  const _StatutChip(
+      {required this.label,
+      required this.selected,
+      required this.color,
+      required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? color : color.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: selected ? color : color.withOpacity(0.3)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? Colors.white : color,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
     );
   }
