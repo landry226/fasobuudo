@@ -147,56 +147,67 @@ class _AvocatHomeScreenState extends State<AvocatHomeScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           // En-tête utilisateur
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: AppColors.headerGradient,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: const BoxDecoration(
-                    color: Colors.white24,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.gavel, color: Colors.white, size: 28),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              final avatarSize = w > 400 ? 56.0 : 44.0;
+              final iconSize = w > 400 ? 28.0 : 22.0;
+              final nameSize = w > 400 ? 17.0 : 14.0;
+              final subSize = w > 400 ? 13.0 : 11.0;
+              return Container(
+                padding: EdgeInsets.all(w > 400 ? 20 : 14),
+                decoration: BoxDecoration(
+                  gradient: AppColors.headerGradient,
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Me ${user?.fullName ?? ''}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                        ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: avatarSize,
+                      height: avatarSize,
+                      decoration: const BoxDecoration(
+                        color: Colors.white24,
+                        shape: BoxShape.circle,
                       ),
-                      Text(
-                        user?.matricule ?? '',
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 13,
-                        ),
+                      child: Icon(Icons.gavel, color: Colors.white, size: iconSize),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Me ${user?.fullName ?? ''}',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: nameSize,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            user?.matricule ?? '',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: subSize,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            fmt.format(DateTime.now()),
+                            style: const TextStyle(
+                              color: Colors.white60,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        fmt.format(DateTime.now()),
-                        style: const TextStyle(
-                          color: Colors.white60,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
           const SizedBox(height: 20),
 
@@ -210,39 +221,46 @@ class _AvocatHomeScreenState extends State<AvocatHomeScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.6,
-            children: [
-              _StatCard(
-                label: 'Total',
-                value: stats['total'].toString(),
-                icon: Icons.folder,
-                color: AppColors.primary,
-              ),
-              _StatCard(
-                label: 'En attente',
-                value: stats['enAttente'].toString(),
-                icon: Icons.hourglass_empty,
-                color: AppColors.statusEnAttente,
-              ),
-              _StatCard(
-                label: 'Approuvées',
-                value: stats['approuvees'].toString(),
-                icon: Icons.check_circle,
-                color: AppColors.statusApprouvee,
-              ),
-              _StatCard(
-                label: 'Audiences',
-                value: stats['audiences'].toString(),
-                icon: Icons.event,
-                color: AppColors.statusAudience,
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              final cols = w > 600 ? 4 : w > 380 ? 3 : 2;
+              final ratio = w > 600 ? 1.9 : w > 380 ? 1.7 : 1.6;
+              return GridView.count(
+                crossAxisCount: cols,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: ratio,
+                children: [
+                  _StatCard(
+                    label: 'Total',
+                    value: stats['total'].toString(),
+                    icon: Icons.folder,
+                    color: AppColors.primary,
+                  ),
+                  _StatCard(
+                    label: 'En attente',
+                    value: stats['enAttente'].toString(),
+                    icon: Icons.hourglass_empty,
+                    color: AppColors.statusEnAttente,
+                  ),
+                  _StatCard(
+                    label: 'Approuvées',
+                    value: stats['approuvees'].toString(),
+                    icon: Icons.check_circle,
+                    color: AppColors.statusApprouvee,
+                  ),
+                  _StatCard(
+                    label: 'Audiences',
+                    value: stats['audiences'].toString(),
+                    icon: Icons.event,
+                    color: AppColors.statusAudience,
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 20),
 
@@ -287,6 +305,39 @@ class _AvocatHomeScreenState extends State<AvocatHomeScreen> {
           const SizedBox(height: 4),
           if (provider.isLoading)
             const Center(child: CircularProgressIndicator())
+          else if (provider.error != null)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.cloud_off,
+                        size: 48, color: AppColors.secondary),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Erreur de chargement',
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      provider.error!,
+                      style: const TextStyle(
+                          color: AppColors.textSecondary, fontSize: 12),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      onPressed: _loadData,
+                      icon: const Icon(Icons.refresh, size: 16),
+                      label: const Text('Réessayer'),
+                    ),
+                  ],
+                ),
+              ),
+            )
           else if (provider.requetes.isEmpty)
             _EmptyState(
               onTap: () async {
@@ -509,57 +560,64 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, color: color, size: 18),
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 3),
-                child: Text(
-                  label,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final pad = w > 130 ? 14.0 : 10.0;
+        final iconSize = w > 130 ? 18.0 : 14.0;
+        final valueSize = w > 130 ? 24.0 : 18.0;
+        final labelSize = w > 130 ? 12.0 : 9.5;
+        return Container(
+          padding: EdgeInsets.all(pad),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
               ),
             ],
           ),
-        ],
-      ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: EdgeInsets.all(w > 130 ? 6 : 4),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: color, size: iconSize),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    value,
+                    style: TextStyle(
+                      fontSize: valueSize,
+                      fontWeight: FontWeight.bold,
+                      color: color,
+                    ),
+                  ),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: labelSize,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -652,20 +710,26 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final w = MediaQuery.of(context).size.width;
+    final iconSize = w > 400 ? 72.0 : 52.0;
+    final pad = w > 400 ? 40.0 : 24.0;
+    final textSize = w > 400 ? 15.0 : 13.0;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(40),
+        padding: EdgeInsets.all(pad),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.folder_open,
-                size: 72, color: AppColors.primary.withOpacity(0.3)),
+                size: iconSize, color: AppColors.primary.withOpacity(0.3)),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Aucune requête pour l\'instant',
               style: TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: 15,
+                fontSize: textSize,
               ),
+              textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
             ElevatedButton.icon(

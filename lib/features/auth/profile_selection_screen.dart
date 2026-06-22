@@ -8,27 +8,36 @@ class ProfileSelectionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screenW = MediaQuery.of(context).size.width;
+    final screenH = MediaQuery.of(context).size.height;
+    final emojiSize = (screenH * 0.07).clamp(40.0, 70.0);
+    final titleSize = (screenW * 0.07).clamp(20.0, 30.0);
+    final sectionSize = (screenW * 0.045).clamp(14.0, 20.0);
+
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(gradient: AppColors.headerGradient),
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.symmetric(
+              horizontal: screenW > 600 ? 80 : 24,
+              vertical: 16,
+            ),
             child: Column(
               children: [
                 const Spacer(),
 
                 // Header
-                const Text(
+                Text(
                   '⚖',
-                  style: TextStyle(fontSize: 60),
+                  style: TextStyle(fontSize: emojiSize),
                 ),
-                const SizedBox(height: 16),
-                const Text(
+                const SizedBox(height: 12),
+                Text(
                   'FASO BÛÛDO',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 28,
+                    fontSize: titleSize,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 2,
                   ),
@@ -41,15 +50,16 @@ class ProfileSelectionScreen extends StatelessWidget {
                     fontSize: 14,
                     fontStyle: FontStyle.italic,
                   ),
+                  textAlign: TextAlign.center,
                 ),
                 const Spacer(),
 
                 // Choix du profil
-                const Text(
+                Text(
                   'Choisissez votre profil',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 18,
+                    fontSize: sectionSize,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -121,52 +131,62 @@ class _ProfileCard extends StatelessWidget {
           ),
         ),
         borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withOpacity(0.2)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: Colors.white, size: 26),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final w = constraints.maxWidth;
+            final iconBox = w > 320 ? 52.0 : 42.0;
+            final iconSz = w > 320 ? 26.0 : 20.0;
+            final titleSz = w > 320 ? 16.0 : 13.0;
+            final subSz = w > 320 ? 12.0 : 10.5;
+            return Container(
+              padding: EdgeInsets.symmetric(
+                  horizontal: w > 320 ? 20 : 12, vertical: 14),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.white.withOpacity(0.2)),
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
+              child: Row(
+                children: [
+                  Container(
+                    width: iconBox,
+                    height: iconBox,
+                    decoration: BoxDecoration(
+                      color: color.withOpacity(0.2),
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                      ),
+                    child: Icon(icon, color: Colors.white, size: iconSz),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: titleSz,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: subSz,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  const Icon(Icons.arrow_forward_ios,
+                      color: Colors.white54, size: 16),
+                ],
               ),
-              const Icon(Icons.arrow_forward_ios,
-                  color: Colors.white54, size: 16),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

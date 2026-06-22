@@ -137,63 +137,74 @@ class _JuridictionHomeScreenState extends State<JuridictionHomeScreen>
         padding: const EdgeInsets.all(16),
         children: [
           // En-tête
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: AppColors.headerGradient,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: const BoxDecoration(
-                    color: Colors.white24,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.account_balance,
-                      color: Colors.white, size: 28),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              final avatarSize = w > 400 ? 56.0 : 44.0;
+              final iconSize = w > 400 ? 28.0 : 22.0;
+              final nameSize = w > 400 ? 16.0 : 14.0;
+              final subSize = w > 400 ? 13.0 : 11.0;
+              return Container(
+                padding: EdgeInsets.all(w > 400 ? 20 : 14),
+                decoration: BoxDecoration(
+                  gradient: AppColors.headerGradient,
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        user?.fullName ?? 'Greffier',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: avatarSize,
+                      height: avatarSize,
+                      decoration: const BoxDecoration(
+                        color: Colors.white24,
+                        shape: BoxShape.circle,
                       ),
-                      Text(
-                        user?.matricule ?? '',
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 13,
-                        ),
+                      child: Icon(Icons.account_balance,
+                          color: Colors.white, size: iconSize),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            user?.fullName ?? 'Greffier',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: nameSize,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            user?.matricule ?? '',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: subSize,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.white24,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Text(
+                              'Espace Juridiction',
+                              style: TextStyle(
+                                  color: Colors.white, fontSize: 11),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 2),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.white24,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Text(
-                          'Espace Juridiction',
-                          style: TextStyle(
-                              color: Colors.white, fontSize: 11),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
           const SizedBox(height: 20),
 
@@ -245,39 +256,46 @@ class _JuridictionHomeScreenState extends State<JuridictionHomeScreen>
             ),
           ),
           const SizedBox(height: 12),
-          GridView.count(
-            crossAxisCount: 3,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.1,
-            children: [
-              _MiniStat(
-                  label: 'Total',
-                  value: stats['total'].toString(),
-                  color: AppColors.primary),
-              _MiniStat(
-                  label: 'En attente',
-                  value: stats['enAttente'].toString(),
-                  color: AppColors.statusEnAttente),
-              _MiniStat(
-                  label: 'Approuvées',
-                  value: stats['approuvees'].toString(),
-                  color: AppColors.statusApprouvee),
-              _MiniStat(
-                  label: 'Rejetées',
-                  value: stats['rejetees'].toString(),
-                  color: AppColors.statusRejetee),
-              _MiniStat(
-                  label: 'Audiences',
-                  value: stats['audiences'].toString(),
-                  color: AppColors.statusAudience),
-              _MiniStat(
-                  label: 'Clôturées',
-                  value: stats['cloturees'].toString(),
-                  color: AppColors.textSecondary),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              final cols = w > 500 ? 6 : w > 350 ? 3 : 2;
+              final ratio = w > 500 ? 1.4 : w > 350 ? 1.1 : 1.3;
+              return GridView.count(
+                crossAxisCount: cols,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: ratio,
+                children: [
+                  _MiniStat(
+                      label: 'Total',
+                      value: stats['total'].toString(),
+                      color: AppColors.primary),
+                  _MiniStat(
+                      label: 'En attente',
+                      value: stats['enAttente'].toString(),
+                      color: AppColors.statusEnAttente),
+                  _MiniStat(
+                      label: 'Approuvées',
+                      value: stats['approuvees'].toString(),
+                      color: AppColors.statusApprouvee),
+                  _MiniStat(
+                      label: 'Rejetées',
+                      value: stats['rejetees'].toString(),
+                      color: AppColors.statusRejetee),
+                  _MiniStat(
+                      label: 'Audiences',
+                      value: stats['audiences'].toString(),
+                      color: AppColors.statusAudience),
+                  _MiniStat(
+                      label: 'Clôturées',
+                      value: stats['cloturees'].toString(),
+                      color: AppColors.textSecondary),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -438,15 +456,17 @@ class _JuridictionHomeScreenState extends State<JuridictionHomeScreen>
               .compareTo(b.dateAudience ?? DateTime.now()));
 
     if (audiences.isEmpty) {
-      return const Center(
+      final iconSize = MediaQuery.of(context).size.width > 400 ? 64.0 : 48.0;
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.event_available,
-                size: 64, color: AppColors.textLight),
-            SizedBox(height: 12),
-            Text('Aucune audience programmée',
-                style: TextStyle(color: AppColors.textSecondary)),
+                size: iconSize, color: AppColors.textLight),
+            const SizedBox(height: 12),
+            const Text('Aucune audience programmée',
+                style: TextStyle(color: AppColors.textSecondary),
+                textAlign: TextAlign.center),
           ],
         ),
       );
@@ -472,38 +492,48 @@ class _MiniStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 4,
-              offset: const Offset(0, 2))
-        ],
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final valueSize = w > 90 ? 22.0 : 16.0;
+        final labelSize = w > 90 ? 10.0 : 8.5;
+        final pad = w > 90 ? 10.0 : 6.0;
+        return Container(
+          padding: EdgeInsets.all(pad),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withOpacity(0.04),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2))
+            ],
           ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: const TextStyle(
-                color: AppColors.textSecondary, fontSize: 10),
-            textAlign: TextAlign.center,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: valueSize,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(
+                    color: AppColors.textSecondary, fontSize: labelSize),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -553,9 +583,14 @@ class _AudienceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fmt = DateFormat('dd/MM/yyyy', 'fr_FR');
+    final w = MediaQuery.of(context).size.width;
+    final iconBoxSize = w > 400 ? 56.0 : 44.0;
+    final iconSize = w > 400 ? 28.0 : 22.0;
+    final titleSize = w > 400 ? 14.0 : 12.0;
+    final subSize = w > 400 ? 12.0 : 11.0;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(w > 400 ? 16 : 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
@@ -571,25 +606,25 @@ class _AudienceCard extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 56,
-            height: 56,
+            width: iconBoxSize,
+            height: iconBoxSize,
             decoration: BoxDecoration(
               color: AppColors.statusAudience.withOpacity(0.1),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.event,
-                color: AppColors.statusAudience, size: 28),
+            child: Icon(Icons.event,
+                color: AppColors.statusAudience, size: iconSize),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   requete.titre,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 14,
+                    fontSize: titleSize,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -597,8 +632,8 @@ class _AudienceCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   'Me ${requete.avocatNom}',
-                  style: const TextStyle(
-                      color: AppColors.textSecondary, fontSize: 12),
+                  style: TextStyle(
+                      color: AppColors.textSecondary, fontSize: subSize),
                 ),
                 const SizedBox(height: 3),
                 Row(
@@ -610,23 +645,23 @@ class _AudienceCard extends StatelessWidget {
                       requete.dateAudience != null
                           ? fmt.format(requete.dateAudience!)
                           : '-',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.statusAudience,
-                        fontSize: 12,
+                        fontSize: subSize,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     if (requete.salleAudience != null) ...[
-                      const Text(' — ',
+                      Text(' — ',
                           style: TextStyle(
                               color: AppColors.textSecondary,
-                              fontSize: 12)),
+                              fontSize: subSize)),
                       Expanded(
                         child: Text(
                           requete.salleAudience!,
-                          style: const TextStyle(
+                          style: TextStyle(
                               color: AppColors.textSecondary,
-                              fontSize: 12),
+                              fontSize: subSize),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),

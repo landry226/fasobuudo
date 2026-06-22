@@ -7,6 +7,7 @@ import '../../core/models/juridiction_model.dart';
 import '../../core/providers/requete_provider.dart';
 import '../../core/services/document_viewer_service.dart';
 import '../../core/services/pdf_service.dart';
+import '../../core/widgets/pdf_preview_page.dart';
 import '../../widgets/status_badge.dart';
 
 class DetailRequeteScreen extends StatelessWidget {
@@ -52,19 +53,16 @@ class DetailRequeteScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _telechargerPdf(BuildContext context) async {
-    try {
-      await PdfService.genererRecuRequete(requete);
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erreur génération PDF : $e'),
-            backgroundColor: AppColors.secondary,
-          ),
-        );
-      }
-    }
+  void _ouvrirApercuPdf(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PdfPreviewPage(
+          filename: 'Recu_${requete.numeroReference}.pdf',
+          buildPdf: () => PdfService.genererRecuRequete(requete),
+        ),
+      ),
+    );
   }
 
   @override
@@ -75,16 +73,16 @@ class DetailRequeteScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _telechargerPdf(context),
+        onPressed: () => _ouvrirApercuPdf(context),
         icon: const Icon(Icons.picture_as_pdf),
-        label: const Text('Télécharger PDF'),
+        label: const Text('Aperçu PDF'),
         backgroundColor: AppColors.accent,
         foregroundColor: Colors.white,
       ),
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            expandedHeight: 160,
+            expandedHeight: MediaQuery.of(context).size.height * 0.20,
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
@@ -132,6 +130,11 @@ class DetailRequeteScreen extends StatelessWidget {
                           value: fmt.format(requete.dateDepot)),
                     ],
                   ),
+                  const SizedBox(height: 16),
+
+                  // Suivi / Stepper
+                  _SectionTitle(title: 'Suivi de votre requête'),
+                  _SuiviRequete(requete: requete),
                   const SizedBox(height: 12),
 
                   // Juridiction
@@ -215,75 +218,90 @@ class DetailRequeteScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
 
-                  // Document
-                  if (requete.documentUrl != null ||
-                      requete.documentPath != null) ...[
-                    _SectionTitle(title: 'Document joint'),
-                    GestureDetector(
-                      onTap: requete.documentUrl != null
-                          ? () => DocumentViewerService.ouvrirDocument(
-                                context,
-                                url: requete.documentUrl!,
-                                nom: requete.documentNom,
-                              )
-                          : null,
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                              color: AppColors.primary.withOpacity(0.2)),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(10),
+                  // Documents joints
+                  if (requete.documentsUrls.isNotEmpty ||
+                      requete.documentsPaths.isNotEmpty) ...[
+                    _SectionTitle(
+                      title: requete.documentsUrls.length > 1
+                          ? 'Documents joints (${requete.documentsUrls.length})'
+                          : 'Document joint',
+                    ),
+                    for (int i = 0; i < (requete.documentsUrls.isNotEmpty
+                        ? requete.documentsUrls.length
+                        : requete.documentsPaths.length); i++) ...[
+                      GestureDetector(
+                        onTap: i < requete.documentsUrls.length
+                            ? () => DocumentViewerService.ouvrirDocument(
+                                  context,
+                                  url: requete.documentsUrls[i],
+                                  nom: i < requete.documentsNoms.length
+                                      ? requete.documentsNoms[i]
+                                      : null,
+                                )
+                            : null,
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                                color: AppColors.primary.withOpacity(0.2)),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  _documentIcon(i < requete.documentsNoms.length
+                                      ? requete.documentsNoms[i]
+                                      : null),
+                                  color: AppColors.primary,
+                                  size: 24,
+                                ),
                               ),
-                              child: Icon(
-                                _documentIcon(requete.documentNom),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      i < requete.documentsNoms.length
+                                          ? requete.documentsNoms[i]
+                                          : 'Document ${i + 1}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    Text(
+                                      i < requete.documentsUrls.length
+                                          ? 'Appuyer pour visualiser'
+                                          : 'Document en attente d\'upload',
+                                      style: const TextStyle(
+                                        color: AppColors.textSecondary,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                i < requete.documentsUrls.length
+                                    ? Icons.open_in_new
+                                    : Icons.cloud_upload_outlined,
                                 color: AppColors.primary,
-                                size: 24,
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    requete.documentNom ?? 'Document joint',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                  Text(
-                                    requete.documentUrl != null
-                                        ? 'Appuyer pour visualiser'
-                                        : 'Document en attente d\'upload',
-                                    style: const TextStyle(
-                                      color: AppColors.textSecondary,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Icon(
-                              requete.documentUrl != null
-                                  ? Icons.open_in_new
-                                  : Icons.cloud_upload_outlined,
-                              color: AppColors.primary,
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
+                      const SizedBox(height: 8),
+                    ],
+                    const SizedBox(height: 4),
                   ],
 
                   // Audience
@@ -426,7 +444,7 @@ class DetailRequeteScreen extends StatelessWidget {
   }
 
   IconData _documentIcon(String? nom) {
-    final ext = nom?.split('.').last.toLowerCase() ?? '';
+    final ext = (nom?.split('.').last ?? '').toLowerCase();
     if (['jpg', 'jpeg', 'png', 'gif'].contains(ext)) return Icons.image;
     if (ext == 'pdf') return Icons.picture_as_pdf;
     return Icons.attach_file;
@@ -530,6 +548,261 @@ class _InfoRow extends StatelessWidget {
                 fontSize: 13,
                 fontWeight:
                     valueColor != null ? FontWeight.bold : FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Stepper de suivi ────────────────────────────────────────────────────────
+
+enum _EtatEtape { fait, enCours, attente, erreur }
+
+class _EtapeData {
+  final String titre;
+  final String detail;
+  final IconData icone;
+  final _EtatEtape etat;
+  const _EtapeData({
+    required this.titre,
+    required this.detail,
+    required this.icone,
+    required this.etat,
+  });
+}
+
+class _SuiviRequete extends StatelessWidget {
+  final RequeteModel requete;
+  const _SuiviRequete({required this.requete});
+
+  _EtatEtape _etat(
+      List<RequeteStatut> faits, List<RequeteStatut> enCours) {
+    if (enCours.contains(requete.statut)) return _EtatEtape.enCours;
+    if (faits.contains(requete.statut)) return _EtatEtape.fait;
+    return _EtatEtape.attente;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fmt = DateFormat('dd MMM yyyy', 'fr_FR');
+    final fmtFull = DateFormat('dd/MM/yyyy à HH:mm', 'fr_FR');
+    final bool rejete = requete.statut == RequeteStatut.rejetee;
+
+    final etatPriseEnCharge = _etat(
+      [
+        RequeteStatut.approuvee,
+        RequeteStatut.rejetee,
+        RequeteStatut.audienceProgrammee,
+        RequeteStatut.cloturee,
+      ],
+      [RequeteStatut.enCours],
+    );
+
+    final etatDecision = rejete
+        ? _EtatEtape.erreur
+        : _etat(
+            [
+              RequeteStatut.approuvee,
+              RequeteStatut.audienceProgrammee,
+              RequeteStatut.cloturee,
+            ],
+            [],
+          );
+
+    final etapes = <_EtapeData>[
+      _EtapeData(
+        titre: 'Requête déposée',
+        detail: fmtFull.format(requete.dateDepot),
+        icone: Icons.send,
+        etat: _EtatEtape.fait,
+      ),
+      _EtapeData(
+        titre: 'Prise en charge',
+        detail: etatPriseEnCharge == _EtatEtape.attente
+            ? 'En attente de prise en charge'
+            : 'Dossier examiné par le greffier',
+        icone: Icons.manage_search,
+        etat: etatPriseEnCharge,
+      ),
+      _EtapeData(
+        titre: rejete ? 'Requête rejetée' : 'Décision rendue',
+        detail: rejete
+            ? (requete.motifRejet?.isNotEmpty == true
+                ? requete.motifRejet!
+                : 'Dossier non recevable')
+            : etatDecision == _EtatEtape.fait
+                ? (requete.observations?.isNotEmpty == true
+                    ? requete.observations!
+                    : 'Dossier approuvé par le greffier')
+                : 'Décision non encore rendue',
+        icone: rejete ? Icons.cancel_outlined : Icons.gavel,
+        etat: etatDecision,
+      ),
+      if (!rejete) ...[
+        _EtapeData(
+          titre: 'Audience programmée',
+          detail: requete.dateAudience != null
+              ? '${fmt.format(requete.dateAudience!)}${requete.salleAudience != null ? '\n${requete.salleAudience}' : ''}'
+              : 'En attente de programmation',
+          icone: Icons.event,
+          etat: _etat(
+            [RequeteStatut.cloturee],
+            [RequeteStatut.audienceProgrammee],
+          ),
+        ),
+        _EtapeData(
+          titre: 'Dossier clôturé',
+          detail: requete.statut == RequeteStatut.cloturee
+              ? 'Procédure terminée'
+              : 'En attente de clôture',
+          icone: Icons.lock_outline,
+          etat: requete.statut == RequeteStatut.cloturee
+              ? _EtatEtape.fait
+              : _EtatEtape.attente,
+        ),
+      ],
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04), blurRadius: 6)
+        ],
+      ),
+      child: Column(
+        children: [
+          for (int i = 0; i < etapes.length; i++)
+            _EtapeItem(
+              data: etapes[i],
+              isLast: i == etapes.length - 1,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EtapeItem extends StatelessWidget {
+  final _EtapeData data;
+  final bool isLast;
+  const _EtapeItem({required this.data, required this.isLast});
+
+  Color get _couleur {
+    switch (data.etat) {
+      case _EtatEtape.fait:
+        return AppColors.statusApprouvee;
+      case _EtatEtape.enCours:
+        return AppColors.statusEnCours;
+      case _EtatEtape.erreur:
+        return AppColors.statusRejetee;
+      case _EtatEtape.attente:
+        return AppColors.textLight;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _couleur;
+    final isPending = data.etat == _EtatEtape.attente;
+    final isCurrent = data.etat == _EtatEtape.enCours;
+    final isDone = data.etat == _EtatEtape.fait;
+    final isError = data.etat == _EtatEtape.erreur;
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Colonne gauche : cercle + ligne verticale
+          SizedBox(
+            width: 40,
+            child: Column(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isPending
+                        ? Colors.transparent
+                        : color.withOpacity(0.1),
+                    border: Border.all(
+                      color: isPending
+                          ? AppColors.textLight.withOpacity(0.35)
+                          : color,
+                      width: isCurrent ? 2.5 : 1.5,
+                    ),
+                  ),
+                  child: Icon(
+                    isDone
+                        ? Icons.check
+                        : isError
+                            ? Icons.close
+                            : data.icone,
+                    color: isPending
+                        ? AppColors.textLight.withOpacity(0.45)
+                        : color,
+                    size: 16,
+                  ),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      margin: const EdgeInsets.symmetric(vertical: 3),
+                      decoration: BoxDecoration(
+                        color: isDone
+                            ? color.withOpacity(0.25)
+                            : AppColors.textLight.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(1),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          // Colonne droite : titre + détail
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : 20, top: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    data.titre,
+                    style: TextStyle(
+                      fontWeight: (isDone || isCurrent || isError)
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      fontSize: 13.5,
+                      color: isPending
+                          ? AppColors.textLight
+                          : isError
+                              ? AppColors.statusRejetee
+                              : AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    data.detail,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isPending
+                          ? AppColors.textLight.withOpacity(0.7)
+                          : isError
+                              ? AppColors.statusRejetee.withOpacity(0.75)
+                              : AppColors.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

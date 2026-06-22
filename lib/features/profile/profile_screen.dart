@@ -79,12 +79,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final auth = context.watch<AuthProvider>();
     final user = auth.currentUser!;
 
+    final screenH = MediaQuery.of(context).size.height;
+    final screenW = MediaQuery.of(context).size.width;
+    final appBarH = (screenH * 0.24).clamp(160.0, 220.0);
+    final avatarSize = screenW > 400 ? 80.0 : 60.0;
+    final avatarIconSize = screenW > 400 ? 40.0 : 30.0;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            expandedHeight: 200,
+            expandedHeight: appBarH,
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
@@ -96,14 +102,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     children: [
                       const SizedBox(height: 20),
                       Container(
-                        width: 80,
-                        height: 80,
+                        width: avatarSize,
+                        height: avatarSize,
                         decoration: const BoxDecoration(
                           color: Colors.white24,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.person,
-                            color: Colors.white, size: 40),
+                        child: Icon(Icons.person,
+                            color: Colors.white, size: avatarIconSize),
                       ),
                       const SizedBox(height: 10),
                       Text(

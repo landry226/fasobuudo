@@ -36,13 +36,17 @@ class RequeteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final fmt = DateFormat('dd/MM/yyyy', 'fr_FR');
 
+    final screenW = MediaQuery.of(context).size.width;
+    final cardPad = screenW > 400 ? 16.0 : 12.0;
+    final cardMarginH = screenW > 400 ? 16.0 : 10.0;
+
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      margin: EdgeInsets.symmetric(horizontal: cardMarginH, vertical: 6),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(cardPad),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -175,7 +179,7 @@ class RequeteCard extends StatelessWidget {
                       ),
                     ),
                   ],
-                  if (requete.documentPath != null) ...[
+                  if (requete.documentsPaths.isNotEmpty) ...[
                     const Icon(Icons.attach_file,
                         size: 14, color: AppColors.textLight),
                   ],

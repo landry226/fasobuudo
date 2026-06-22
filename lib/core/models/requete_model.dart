@@ -38,9 +38,9 @@ class RequeteModel {
   final String avocatEmail;
   final String titre;
   final String description;
-  final String? documentPath; // Chemin local du document scanné
-  final String? documentNom;
-  final String? documentUrl; // URL Firebase Storage après upload
+  final List<String> documentsPaths; // Chemins locaux des documents
+  final List<String> documentsNoms;
+  final List<String> documentsUrls; // URLs Firebase Storage après upload
   final String juridictionId;
   final String juridictionNom;
   final OrdreJuridictionnel ordre;
@@ -63,9 +63,9 @@ class RequeteModel {
     required this.avocatEmail,
     required this.titre,
     required this.description,
-    this.documentPath,
-    this.documentNom,
-    this.documentUrl,
+    this.documentsPaths = const [],
+    this.documentsNoms = const [],
+    this.documentsUrls = const [],
     required this.juridictionId,
     required this.juridictionNom,
     required this.ordre,
@@ -90,9 +90,9 @@ class RequeteModel {
       'avocatEmail': avocatEmail,
       'titre': titre,
       'description': description,
-      'documentPath': documentPath,
-      'documentNom': documentNom,
-      'documentUrl': documentUrl,
+      'documentsPaths': documentsPaths,
+      'documentsNoms': documentsNoms,
+      'documentsUrls': documentsUrls,
       'juridictionId': juridictionId,
       'juridictionNom': juridictionNom,
       'ordre': ordre.index,
@@ -118,9 +118,15 @@ class RequeteModel {
       avocatEmail: map['avocatEmail'],
       titre: map['titre'],
       description: map['description'],
-      documentPath: map['documentPath'],
-      documentNom: map['documentNom'],
-      documentUrl: map['documentUrl'],
+      documentsPaths: map['documentsPaths'] != null
+          ? List<String>.from(map['documentsPaths'])
+          : (map['documentPath'] != null ? [map['documentPath'] as String] : []),
+      documentsNoms: map['documentsNoms'] != null
+          ? List<String>.from(map['documentsNoms'])
+          : (map['documentNom'] != null ? [map['documentNom'] as String] : []),
+      documentsUrls: map['documentsUrls'] != null
+          ? List<String>.from(map['documentsUrls'])
+          : (map['documentUrl'] != null ? [map['documentUrl'] as String] : []),
       juridictionId: map['juridictionId'],
       juridictionNom: map['juridictionNom'],
       ordre: OrdreJuridictionnel.values[map['ordre']],
@@ -149,9 +155,9 @@ class RequeteModel {
     String? avocatEmail,
     String? titre,
     String? description,
-    String? documentPath,
-    String? documentNom,
-    String? documentUrl,
+    List<String>? documentsPaths,
+    List<String>? documentsNoms,
+    List<String>? documentsUrls,
     String? juridictionId,
     String? juridictionNom,
     OrdreJuridictionnel? ordre,
@@ -174,9 +180,9 @@ class RequeteModel {
       avocatEmail: avocatEmail ?? this.avocatEmail,
       titre: titre ?? this.titre,
       description: description ?? this.description,
-      documentPath: documentPath ?? this.documentPath,
-      documentNom: documentNom ?? this.documentNom,
-      documentUrl: documentUrl ?? this.documentUrl,
+      documentsPaths: documentsPaths ?? this.documentsPaths,
+      documentsNoms: documentsNoms ?? this.documentsNoms,
+      documentsUrls: documentsUrls ?? this.documentsUrls,
       juridictionId: juridictionId ?? this.juridictionId,
       juridictionNom: juridictionNom ?? this.juridictionNom,
       ordre: ordre ?? this.ordre,

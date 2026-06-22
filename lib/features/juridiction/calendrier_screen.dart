@@ -173,7 +173,7 @@ class _CalendrierScreenState extends State<CalendrierScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(Icons.event_available,
-                          size: 56,
+                          size: MediaQuery.of(context).size.width > 400 ? 56 : 40,
                           color: AppColors.primary.withOpacity(0.2)),
                       const SizedBox(height: 12),
                       Text(
@@ -235,7 +235,7 @@ class _AudienceTile extends StatelessWidget {
             children: [
               // Heure
               Container(
-                width: 52,
+                width: MediaQuery.of(context).size.width > 360 ? 52 : 44,
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 decoration: BoxDecoration(
                   color: AppColors.statusAudience.withOpacity(0.1),

@@ -35,12 +35,15 @@ class FirestoreService {
     await _db.collection('juridictions').doc(id).delete();
   }
 
-  /// Initialise les juridictions par défaut si la collection Firestore est vide.
+  /// Synchronise les juridictions par défaut avec Firestore.
+  /// Ajoute toute juridiction manquante (comparaison par ID).
   Future<void> initJuridictions(List<JuridictionModel> defaultList) async {
-    final snap = await _db.collection('juridictions').limit(1).get();
-    if (snap.docs.isNotEmpty) return;
+    final snap = await _db.collection('juridictions').get();
+    final existingIds = snap.docs.map((d) => d.id).toSet();
+    final missing = defaultList.where((j) => !existingIds.contains(j.id)).toList();
+    if (missing.isEmpty) return;
     final batch = _db.batch();
-    for (final j in defaultList) {
+    for (final j in missing) {
       batch.set(_db.collection('juridictions').doc(j.id), j.toMap());
     }
     await batch.commit();
@@ -52,18 +55,24 @@ class FirestoreService {
     return _db
         .collection('requetes')
         .where('avocatId', isEqualTo: avocatId)
-        .orderBy('dateDepot', descending: true)
         .snapshots()
-        .map(_docsToRequetes);
+        .map((snap) {
+          final list = _docsToRequetes(snap);
+          list.sort((a, b) => b.dateDepot.compareTo(a.dateDepot));
+          return list;
+        });
   }
 
   Stream<List<RequeteModel>> requetesJuridictionStream(String juridictionId) {
     return _db
         .collection('requetes')
         .where('juridictionId', isEqualTo: juridictionId)
-        .orderBy('dateDepot', descending: true)
         .snapshots()
-        .map(_docsToRequetes);
+        .map((snap) {
+          final list = _docsToRequetes(snap);
+          list.sort((a, b) => b.dateDepot.compareTo(a.dateDepot));
+          return list;
+        });
   }
 
   Stream<List<RequeteModel>> toutesRequetesStream() {
@@ -75,11 +84,17 @@ class FirestoreService {
   }
 
   List<RequeteModel> _docsToRequetes(QuerySnapshot snap) {
-    return snap.docs.map((doc) {
-      final data = Map<String, dynamic>.from(doc.data() as Map);
-      data['id'] = doc.id;
-      return RequeteModel.fromMap(data);
-    }).toList();
+    final results = <RequeteModel>[];
+    for (final doc in snap.docs) {
+      try {
+        final data = Map<String, dynamic>.from(doc.data() as Map);
+        data['id'] = doc.id;
+        results.add(RequeteModel.fromMap(data));
+      } catch (_) {
+        // Ignore les documents corrompus sans faire crasher toute la liste
+      }
+    }
+    return results;
   }
 
   Future<RequeteModel> creerRequete(RequeteModel requete) async {

@@ -13,9 +13,11 @@ import '../../core/providers/juridiction_provider.dart';
 import '../../core/services/data_service.dart';
 import '../../core/services/firestore_service.dart';
 import '../../core/services/pdf_service.dart';
+import '../../core/widgets/pdf_preview_page.dart';
 import '../../widgets/app_button.dart';
 import '../auth/profile_selection_screen.dart';
 import '../profile/profile_screen.dart';
+import 'admin_detail_requete_screen.dart';
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
@@ -142,23 +144,23 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
         periodeLabel = 'Toutes les données';
     }
 
-    try {
-      await PdfService.genererRapport(
-        requetes: reqProvider.requetes,
-        periode: periodeLabel,
-        dateDebut: dateDebut,
-        dateFin: now,
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erreur génération rapport : $e'),
-            backgroundColor: AppColors.secondary,
+    if (!mounted) return;
+    final fmt2 = DateFormat('yyyyMMdd', 'fr_FR');
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PdfPreviewPage(
+          filename:
+              'Rapport_FASOBUUDO_${periodeLabel.replaceAll(' ', '_')}_${fmt2.format(now)}.pdf',
+          buildPdf: () => PdfService.genererRapport(
+            requetes: reqProvider.requetes,
+            periode: periodeLabel,
+            dateDebut: dateDebut,
+            dateFin: now,
           ),
-        );
-      }
-    }
+        ),
+      ),
+    );
   }
 
   Future<void> _logout() async {
@@ -297,51 +299,58 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
             ),
           ),
           const SizedBox(height: 12),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.5,
-            children: [
-              _AdminStatCard(
-                label: 'Total requêtes',
-                value: stats['total'].toString(),
-                icon: Icons.folder,
-                color: AppColors.primary,
-              ),
-              _AdminStatCard(
-                label: 'En attente',
-                value: stats['enAttente'].toString(),
-                icon: Icons.hourglass_empty,
-                color: AppColors.statusEnAttente,
-              ),
-              _AdminStatCard(
-                label: 'Approuvées',
-                value: stats['approuvees'].toString(),
-                icon: Icons.check_circle,
-                color: AppColors.statusApprouvee,
-              ),
-              _AdminStatCard(
-                label: 'Audiences',
-                value: stats['audiences'].toString(),
-                icon: Icons.event,
-                color: AppColors.statusAudience,
-              ),
-              _AdminStatCard(
-                label: 'Rejetées',
-                value: stats['rejetees'].toString(),
-                icon: Icons.cancel,
-                color: AppColors.statusRejetee,
-              ),
-              _AdminStatCard(
-                label: 'Juridictions',
-                value: jurProvider.juridictions.length.toString(),
-                icon: Icons.account_balance,
-                color: const Color(0xFF4A148C),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              final cols = w > 600 ? 4 : w > 380 ? 3 : 2;
+              final ratio = w > 600 ? 1.8 : w > 380 ? 1.6 : 1.5;
+              return GridView.count(
+                crossAxisCount: cols,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: ratio,
+                children: [
+                  _AdminStatCard(
+                    label: 'Total requêtes',
+                    value: stats['total'].toString(),
+                    icon: Icons.folder,
+                    color: AppColors.primary,
+                  ),
+                  _AdminStatCard(
+                    label: 'En attente',
+                    value: stats['enAttente'].toString(),
+                    icon: Icons.hourglass_empty,
+                    color: AppColors.statusEnAttente,
+                  ),
+                  _AdminStatCard(
+                    label: 'Approuvées',
+                    value: stats['approuvees'].toString(),
+                    icon: Icons.check_circle,
+                    color: AppColors.statusApprouvee,
+                  ),
+                  _AdminStatCard(
+                    label: 'Audiences',
+                    value: stats['audiences'].toString(),
+                    icon: Icons.event,
+                    color: AppColors.statusAudience,
+                  ),
+                  _AdminStatCard(
+                    label: 'Rejetées',
+                    value: stats['rejetees'].toString(),
+                    icon: Icons.cancel,
+                    color: AppColors.statusRejetee,
+                  ),
+                  _AdminStatCard(
+                    label: 'Juridictions',
+                    value: jurProvider.juridictions.length.toString(),
+                    icon: Icons.account_balance,
+                    color: const Color(0xFF4A148C),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 24),
 
@@ -476,6 +485,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
             itemBuilder: (_, i) {
               final r = provider.requetes[i];
               return ListTile(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => AdminDetailRequeteScreen(requete: r),
+                  ),
+                ),
                 leading: CircleAvatar(
                   backgroundColor: AppColors.primary.withOpacity(0.1),
                   child: Icon(Icons.folder,
@@ -488,13 +503,21 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
                   '${r.avocatNom} — ${r.juridictionNom}',
                   style: const TextStyle(fontSize: 11),
                 ),
-                trailing: Text(
-                  r.statut.label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: _statutColor(r.statut.index),
-                    fontWeight: FontWeight.bold,
-                  ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      r.statut.label,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: _statutColor(r.statut.index),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.chevron_right,
+                        size: 16, color: AppColors.textLight),
+                  ],
                 ),
               );
             },
@@ -755,42 +778,53 @@ class _AdminStatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2))
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Icon(icon, color: color, size: 26),
-          Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final iconSize = w > 140 ? 24.0 : 18.0;
+        final valueSize = w > 140 ? 26.0 : 20.0;
+        final labelSize = w > 140 ? 11.0 : 9.0;
+        final pad = w > 140 ? 14.0 : 10.0;
+        return Container(
+          padding: EdgeInsets.all(pad),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withOpacity(0.04),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2))
+            ],
+          ),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                value,
-                style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: color),
-              ),
-              Text(
-                label,
-                style: const TextStyle(
-                    color: AppColors.textSecondary, fontSize: 12),
+              Icon(icon, color: color, size: iconSize),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    value,
+                    style: TextStyle(
+                        fontSize: valueSize,
+                        fontWeight: FontWeight.bold,
+                        color: color),
+                  ),
+                  Text(
+                    label,
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: labelSize),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -1015,12 +1049,15 @@ class _StatutPieChartState extends State<_StatutPieChart> {
           ),
         ],
       ),
-      child: Row(
-        children: [
-          SizedBox(
-            height: 160,
-            width: 160,
-            child: PieChart(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final pieSize = (constraints.maxWidth * 0.40).clamp(110.0, 200.0);
+          return Row(
+            children: [
+              SizedBox(
+                height: pieSize,
+                width: pieSize,
+                child: PieChart(
               PieChartData(
                 pieTouchData: PieTouchData(
                   touchCallback: (FlTouchEvent event, pieTouchResponse) {
@@ -1078,6 +1115,8 @@ class _StatutPieChartState extends State<_StatutPieChart> {
             ),
           ),
         ],
+          );
+        },
       ),
     );
   }
@@ -1162,10 +1201,13 @@ class _OrdreBarChart extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final chartHeight = (constraints.maxWidth * 0.38).clamp(120.0, 220.0);
+          return Column(
         children: [
           SizedBox(
-            height: 160,
+            height: chartHeight,
             child: BarChart(
               BarChartData(
                 alignment: BarChartAlignment.spaceAround,
@@ -1275,6 +1317,8 @@ class _OrdreBarChart extends StatelessWidget {
             }).toList(),
           ),
         ],
+          );
+        },
       ),
     );
   }

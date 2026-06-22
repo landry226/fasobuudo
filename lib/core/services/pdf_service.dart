@@ -1,314 +1,392 @@
+import 'dart:typed_data';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 
 import '../models/requete_model.dart';
 import '../models/juridiction_model.dart';
 
 class PdfService {
-  static Future<void> genererRecuRequete(RequeteModel requete) async {
+  static Future<Uint8List> genererRecuRequete(RequeteModel requete) async {
     final pdf = pw.Document();
-    final font = await PdfGoogleFonts.notoSansRegular();
-    final fontBold = await PdfGoogleFonts.notoSansBold();
+    final font = pw.Font.helvetica();
+    final fontBold = pw.Font.helveticaBold();
 
-    final fmtDate = DateFormat('dd/MM/yyyy à HH:mm', 'fr_FR');
-    final fmtDateSimple = DateFormat('dd MMMM yyyy', 'fr_FR');
+    final fmtDate = DateFormat('dd/MM/yyyy HH:mm', 'fr_FR');
+    final fmtDateSimple = DateFormat('dd MMM yyyy', 'fr_FR');
 
-    final primaryColor = PdfColor.fromHex('#006837');
-    final accentColor = PdfColor.fromHex('#D4AF37');
-    final redColor = PdfColor.fromHex('#EF1923');
-    final greyLight = PdfColor.fromHex('#F5F7FA');
-    final greyText = PdfColor.fromHex('#6C757D');
+    // Couleurs du drapeau du Burkina Faso
+    final bfRed    = PdfColor.fromHex('#EF2B2D');
+    final bfYellow = PdfColor.fromHex('#FCD116');
+    final bfGreen  = PdfColor.fromHex('#009A44');
+    final white    = PdfColors.white;
     final darkText = PdfColor.fromHex('#1A1A2E');
+    final greyText = PdfColor.fromHex('#6C757D');
+    final greyLight = PdfColor.fromHex('#F8F9FA');
+
+    // Tronquer la description si trop longue pour tenir sur une page
+    final desc = requete.description.length > 420
+        ? '${requete.description.substring(0, 417)}...'
+        : requete.description;
+
+    // Couleur principale du bandeau selon le statut
+    final estRejetee = requete.statut == RequeteStatut.rejetee;
+    final bandeauColor = estRejetee ? bfRed : bfGreen;
+    // Couleur du badge de statut : contraste avec le bandeau
+    final badgeColor = estRejetee ? bfYellow : bfRed;
+    // Couleur de la référence dans le bandeau
+    final refColor = estRejetee ? white : bfYellow;
 
     pdf.addPage(
-      pw.MultiPage(
-        pageTheme: pw.PageTheme(
-          pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(40),
-          theme: pw.ThemeData(
-            defaultTextStyle: pw.TextStyle(font: font, fontSize: 10, color: darkText),
-          ),
-        ),
-        header: (context) => _buildHeader(fontBold, primaryColor, accentColor, redColor),
-        footer: (context) => _buildFooter(font, greyText, context),
-        build: (context) => [
-          pw.SizedBox(height: 24),
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: pw.EdgeInsets.zero,
+        build: (context) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            // ── Bande tricolore haut ─────────────────────────────────────
+            pw.Row(children: [
+              pw.Expanded(child: pw.Container(height: 10, color: bfRed)),
+              pw.Expanded(child: pw.Container(height: 10, color: bfYellow)),
+              pw.Expanded(child: pw.Container(height: 10, color: bfGreen)),
+            ]),
 
-          // Titre du reçu
-          pw.Container(
-            width: double.infinity,
-            padding: const pw.EdgeInsets.symmetric(vertical: 14, horizontal: 20),
-            decoration: pw.BoxDecoration(
-              color: primaryColor,
-              borderRadius: pw.BorderRadius.circular(8),
-            ),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text(
-                  'REÇU DE DÉPÔT DE REQUÊTE',
-                  style: pw.TextStyle(
-                    font: fontBold,
-                    fontSize: 14,
-                    color: PdfColors.white,
-                    letterSpacing: 1,
-                  ),
-                ),
-                pw.SizedBox(height: 4),
-                pw.Text(
-                  'Référence : ${requete.numeroReference}',
-                  style: pw.TextStyle(
-                    font: fontBold,
-                    fontSize: 11,
-                    color: PdfColor.fromHex('#D4AF37'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          pw.SizedBox(height: 20),
-
-          // Statut
-          pw.Container(
-            padding: const pw.EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-            decoration: pw.BoxDecoration(
-              color: greyLight,
-              borderRadius: pw.BorderRadius.circular(6),
-              border: pw.Border.all(color: PdfColor.fromHex('#DEE2E6')),
-            ),
-            child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Text(
-                  'Statut actuel :',
-                  style: pw.TextStyle(font: font, color: greyText, fontSize: 10),
-                ),
-                pw.Container(
-                  padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: pw.BoxDecoration(
-                    color: _statutPdfColor(requete.statut),
-                    borderRadius: pw.BorderRadius.circular(12),
-                  ),
-                  child: pw.Text(
-                    requete.statut.label.toUpperCase(),
-                    style: pw.TextStyle(
-                      font: fontBold,
-                      fontSize: 9,
-                      color: PdfColors.white,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          pw.SizedBox(height: 20),
-
-          // Section Avocat
-          _buildSection(
-            title: 'INFORMATIONS DE L\'AVOCAT',
-            fontBold: fontBold,
-            primaryColor: primaryColor,
-            accentColor: accentColor,
-            rows: [
-              _Row('Nom complet', 'Me ${requete.avocatNom}'),
-              _Row('Matricule', requete.avocatMatricule),
-              _Row('Email', requete.avocatEmail),
-            ],
-            font: font,
-            greyLight: greyLight,
-            darkText: darkText,
-            greyText: greyText,
-          ),
-
-          pw.SizedBox(height: 16),
-
-          // Section Requête
-          _buildSection(
-            title: 'DÉTAILS DE LA REQUÊTE',
-            fontBold: fontBold,
-            primaryColor: primaryColor,
-            accentColor: accentColor,
-            rows: [
-              _Row('Titre', requete.titre),
-              _Row('Date de dépôt', fmtDate.format(requete.dateDepot)),
-              _Row('Juridiction', requete.juridictionNom),
-              _Row('Ordre juridictionnel', requete.ordre.label),
-              _Row('Degré', requete.degree.label),
-              _Row('Procédure', requete.procedureApplicable),
-              _Row(
-                'Compétences',
-                requete.competences.map(_competenceLabel).join(', '),
-              ),
-            ],
-            font: font,
-            greyLight: greyLight,
-            darkText: darkText,
-            greyText: greyText,
-          ),
-
-          pw.SizedBox(height: 16),
-
-          // Exposé des faits
-          pw.Container(
-            width: double.infinity,
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Container(
-                  width: double.infinity,
-                  padding: const pw.EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                  color: accentColor.shade(0.15),
-                  child: pw.Text(
-                    'EXPOSÉ DES FAITS',
-                    style: pw.TextStyle(font: fontBold, fontSize: 10, color: primaryColor),
-                  ),
-                ),
-                pw.Container(
-                  width: double.infinity,
-                  padding: const pw.EdgeInsets.all(12),
-                  decoration: pw.BoxDecoration(
-                    border: pw.Border.all(color: PdfColor.fromHex('#DEE2E6')),
-                    borderRadius: const pw.BorderRadius.only(
-                      bottomLeft: pw.Radius.circular(4),
-                      bottomRight: pw.Radius.circular(4),
-                    ),
-                  ),
-                  child: pw.Text(
-                    requete.description,
-                    style: pw.TextStyle(font: font, fontSize: 10, lineSpacing: 4),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Audience
-          if (requete.dateAudience != null) ...[
-            pw.SizedBox(height: 16),
-            pw.Container(
-              padding: const pw.EdgeInsets.all(14),
-              decoration: pw.BoxDecoration(
-                color: PdfColor.fromHex('#F3E5F5'),
-                borderRadius: pw.BorderRadius.circular(8),
-                border: pw.Border.all(color: PdfColor.fromHex('#9C27B0')),
-              ),
-              child: pw.Row(
-                children: [
-                  pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Text(
-                        'AUDIENCE PROGRAMMÉE',
-                        style: pw.TextStyle(
-                          font: fontBold,
-                          fontSize: 10,
-                          color: PdfColor.fromHex('#6A1B9A'),
-                        ),
-                      ),
-                      pw.SizedBox(height: 4),
-                      pw.Text(
-                        fmtDateSimple.format(requete.dateAudience!),
-                        style: pw.TextStyle(
-                          font: fontBold,
-                          fontSize: 13,
-                          color: PdfColor.fromHex('#9C27B0'),
-                        ),
-                      ),
-                      if (requete.salleAudience != null)
-                        pw.Text(
-                          requete.salleAudience!,
-                          style: pw.TextStyle(font: font, fontSize: 10, color: greyText),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-
-          // Motif de rejet
-          if (requete.statut == RequeteStatut.rejetee &&
-              requete.motifRejet != null) ...[
-            pw.SizedBox(height: 16),
-            pw.Container(
-              padding: const pw.EdgeInsets.all(14),
-              decoration: pw.BoxDecoration(
-                color: PdfColor.fromHex('#FFEBEE'),
-                borderRadius: pw.BorderRadius.circular(8),
-                border: pw.Border.all(color: redColor),
-              ),
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text(
-                    'MOTIF DE REJET',
-                    style: pw.TextStyle(font: fontBold, fontSize: 10, color: redColor),
-                  ),
-                  pw.SizedBox(height: 6),
-                  pw.Text(
-                    requete.motifRejet!,
-                    style: pw.TextStyle(font: font, fontSize: 10),
-                  ),
-                ],
-              ),
-            ),
-          ],
-
-          pw.SizedBox(height: 24),
-
-          // Signature block
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text('Document généré le :', style: pw.TextStyle(font: font, fontSize: 9, color: greyText)),
-                  pw.Text(
-                    fmtDate.format(DateTime.now()),
-                    style: pw.TextStyle(font: fontBold, fontSize: 9, color: darkText),
-                  ),
-                ],
-              ),
-              pw.Container(
-                width: 160,
-                padding: const pw.EdgeInsets.all(10),
-                decoration: pw.BoxDecoration(
-                  border: pw.Border.all(color: PdfColor.fromHex('#DEE2E6')),
-                  borderRadius: pw.BorderRadius.circular(6),
-                ),
+            // ── Contenu ──────────────────────────────────────────────────
+            pw.Expanded(
+              child: pw.Padding(
+                padding: const pw.EdgeInsets.fromLTRB(28, 14, 28, 14),
                 child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.center,
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
-                    pw.Text(
-                      'Cachet de la juridiction',
-                      style: pw.TextStyle(font: font, fontSize: 9, color: greyText),
-                      textAlign: pw.TextAlign.center,
+                    // En-tête
+                    pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            pw.Text('FASO BUUDO',
+                                style: pw.TextStyle(
+                                    font: fontBold,
+                                    fontSize: 22,
+                                    color: bfGreen,
+                                    letterSpacing: 2)),
+                            pw.Text('La justice plus proche de vous',
+                                style: pw.TextStyle(
+                                    font: font,
+                                    fontSize: 9,
+                                    color: bfRed)),
+                          ],
+                        ),
+                        pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.end,
+                          children: [
+                            pw.Text('BURKINA FASO',
+                                style: pw.TextStyle(
+                                    font: fontBold,
+                                    fontSize: 10,
+                                    color: bfRed)),
+                            pw.Text('Ministere de la Justice',
+                                style: pw.TextStyle(
+                                    font: font,
+                                    fontSize: 8,
+                                    color: greyText)),
+                          ],
+                        ),
+                      ],
                     ),
-                    pw.SizedBox(height: 30),
+
+                    pw.SizedBox(height: 12),
+
+                    // Bandeau titre — couleur selon statut (rouge si rejetée, vert sinon)
                     pw.Container(
-                      width: 100,
-                      height: 1,
-                      color: PdfColor.fromHex('#DEE2E6'),
+                      width: double.infinity,
+                      color: bandeauColor,
+                      padding: const pw.EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      child: pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: pw.CrossAxisAlignment.center,
+                        children: [
+                          pw.Column(
+                            crossAxisAlignment: pw.CrossAxisAlignment.start,
+                            children: [
+                              pw.Text('RECU DE DEPOT DE REQUETE',
+                                  style: pw.TextStyle(
+                                      font: fontBold,
+                                      fontSize: 12,
+                                      color: white,
+                                      letterSpacing: 0.8)),
+                              pw.SizedBox(height: 2),
+                              pw.Text('Ref : ${requete.numeroReference}',
+                                  style: pw.TextStyle(
+                                      font: fontBold,
+                                      fontSize: 10,
+                                      color: refColor)),
+                            ],
+                          ),
+                          pw.Container(
+                            padding: const pw.EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
+                            decoration: pw.BoxDecoration(
+                              color: badgeColor,
+                              borderRadius: pw.BorderRadius.circular(10),
+                            ),
+                            child: pw.Text(
+                              requete.statut.label.toUpperCase(),
+                              style: pw.TextStyle(
+                                  font: fontBold,
+                                  fontSize: 8,
+                                  color: estRejetee ? darkText : white),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    pw.SizedBox(height: 10),
+
+                    // Deux colonnes : Avocat | Juridiction
+                    pw.Row(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Expanded(
+                          child: _buildCompactSection(
+                            title: 'AVOCAT CONSEIL',
+                            titleBg: bfRed,
+                            font: font,
+                            fontBold: fontBold,
+                            darkText: darkText,
+                            greyText: greyText,
+                            greyLight: greyLight,
+                            rows: [
+                              _Row('Nom', 'Me ${requete.avocatNom}'),
+                              _Row('Matricule', requete.avocatMatricule),
+                              _Row('Email', requete.avocatEmail),
+                            ],
+                          ),
+                        ),
+                        pw.SizedBox(width: 10),
+                        pw.Expanded(
+                          child: _buildCompactSection(
+                            title: 'JURIDICTION',
+                            titleBg: bfGreen,
+                            font: font,
+                            fontBold: fontBold,
+                            darkText: darkText,
+                            greyText: greyText,
+                            greyLight: greyLight,
+                            rows: [
+                              _Row('Juridiction', requete.juridictionNom),
+                              _Row('Ordre', requete.ordre.label),
+                              _Row('Degre', requete.degree.label),
+                              _Row('Procedure', requete.procedureApplicable),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    pw.SizedBox(height: 8),
+
+                    // Compétences — fond jaune
+                    pw.Container(
+                      width: double.infinity,
+                      color: bfYellow,
+                      padding: const pw.EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
+                      child: pw.RichText(
+                        text: pw.TextSpan(children: [
+                          pw.TextSpan(
+                              text: 'Competences : ',
+                              style: pw.TextStyle(
+                                  font: fontBold,
+                                  fontSize: 9,
+                                  color: darkText)),
+                          pw.TextSpan(
+                              text: requete.competences
+                                  .map(_competenceLabel)
+                                  .join(' | '),
+                              style: pw.TextStyle(
+                                  font: font,
+                                  fontSize: 9,
+                                  color: darkText)),
+                        ]),
+                      ),
+                    ),
+
+                    pw.SizedBox(height: 8),
+
+                    // Exposé des faits
+                    pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Container(
+                          width: double.infinity,
+                          color: bfYellow,
+                          padding: const pw.EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
+                          child: pw.Text('EXPOSE DES FAITS',
+                              style: pw.TextStyle(
+                                  font: fontBold,
+                                  fontSize: 9,
+                                  color: darkText)),
+                        ),
+                        pw.Container(
+                          width: double.infinity,
+                          padding: const pw.EdgeInsets.all(10),
+                          decoration: pw.BoxDecoration(
+                            border: pw.Border.all(
+                                color: PdfColor.fromHex('#DEE2E6')),
+                          ),
+                          child: pw.Text(desc,
+                              style: pw.TextStyle(
+                                  font: font,
+                                  fontSize: 9,
+                                  lineSpacing: 3,
+                                  color: darkText)),
+                        ),
+                      ],
+                    ),
+
+                    // Audience
+                    if (requete.dateAudience != null) ...[
+                      pw.SizedBox(height: 8),
+                      pw.Container(
+                        width: double.infinity,
+                        padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: pw.BoxDecoration(
+                          color: PdfColor.fromHex('#E8F5E9'),
+                          border: pw.Border.all(color: bfGreen),
+                          borderRadius: pw.BorderRadius.circular(4),
+                        ),
+                        child: pw.Row(children: [
+                          pw.Text('AUDIENCE : ',
+                              style: pw.TextStyle(
+                                  font: fontBold,
+                                  fontSize: 9,
+                                  color: bfGreen)),
+                          pw.Text(
+                              fmtDateSimple.format(requete.dateAudience!),
+                              style: pw.TextStyle(
+                                  font: fontBold,
+                                  fontSize: 9,
+                                  color: darkText)),
+                          if (requete.salleAudience != null)
+                            pw.Text(' — ${requete.salleAudience}',
+                                style: pw.TextStyle(
+                                    font: font,
+                                    fontSize: 9,
+                                    color: greyText)),
+                        ]),
+                      ),
+                    ],
+
+                    // Motif de rejet
+                    if (requete.statut == RequeteStatut.rejetee &&
+                        requete.motifRejet != null) ...[
+                      pw.SizedBox(height: 8),
+                      pw.Container(
+                        width: double.infinity,
+                        padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: pw.BoxDecoration(
+                          color: PdfColor.fromHex('#FFEBEE'),
+                          border: pw.Border.all(color: bfRed),
+                          borderRadius: pw.BorderRadius.circular(4),
+                        ),
+                        child: pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            pw.Text('MOTIF DE REJET',
+                                style: pw.TextStyle(
+                                    font: fontBold,
+                                    fontSize: 9,
+                                    color: bfRed)),
+                            pw.SizedBox(height: 2),
+                            pw.Text(requete.motifRejet!,
+                                style: pw.TextStyle(
+                                    font: font,
+                                    fontSize: 9,
+                                    color: darkText)),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    pw.Spacer(),
+
+                    // Pied de page
+                    pw.Divider(
+                        color: PdfColor.fromHex('#DEE2E6'), height: 1),
+                    pw.SizedBox(height: 6),
+                    pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: pw.CrossAxisAlignment.end,
+                      children: [
+                        pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            pw.Text(
+                                'Depose le : ${fmtDate.format(requete.dateDepot)}',
+                                style: pw.TextStyle(
+                                    font: font,
+                                    fontSize: 8,
+                                    color: greyText)),
+                            pw.Text(
+                                'Genere le : ${fmtDate.format(DateTime.now())}',
+                                style: pw.TextStyle(
+                                    font: font,
+                                    fontSize: 8,
+                                    color: greyText)),
+                          ],
+                        ),
+                        pw.Container(
+                          width: 130,
+                          padding: const pw.EdgeInsets.all(8),
+                          decoration: pw.BoxDecoration(
+                            border: pw.Border.all(
+                                color: PdfColor.fromHex('#DEE2E6')),
+                            borderRadius: pw.BorderRadius.circular(4),
+                          ),
+                          child: pw.Column(
+                            children: [
+                              pw.Text('Cachet de la juridiction',
+                                  style: pw.TextStyle(
+                                      font: font,
+                                      fontSize: 8,
+                                      color: greyText),
+                                  textAlign: pw.TextAlign.center),
+                              pw.SizedBox(height: 22),
+                              pw.Container(
+                                  width: 80,
+                                  height: 1,
+                                  color:
+                                      PdfColor.fromHex('#DEE2E6')),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ],
+            ),
+
+            // ── Bande tricolore bas ──────────────────────────────────────
+            pw.Row(children: [
+              pw.Expanded(child: pw.Container(height: 10, color: bfRed)),
+              pw.Expanded(child: pw.Container(height: 10, color: bfYellow)),
+              pw.Expanded(child: pw.Container(height: 10, color: bfGreen)),
+            ]),
+          ],
+        ),
       ),
     );
 
-    await Printing.layoutPdf(
-      onLayout: (_) async => pdf.save(),
-      name: 'Recu_${requete.numeroReference}.pdf',
-    );
+    return pdf.save();
   }
 
   static pw.Widget _buildHeader(
@@ -406,15 +484,14 @@ class PdfService {
     );
   }
 
-  static pw.Widget _buildSection({
+  static pw.Widget _buildCompactSection({
     required String title,
+    required PdfColor titleBg,
     required pw.Font font,
     required pw.Font fontBold,
-    required PdfColor primaryColor,
-    required PdfColor accentColor,
-    required PdfColor greyLight,
     required PdfColor darkText,
     required PdfColor greyText,
+    required PdfColor greyLight,
     required List<_Row> rows,
   }) {
     return pw.Column(
@@ -422,54 +499,47 @@ class PdfService {
       children: [
         pw.Container(
           width: double.infinity,
-          padding: const pw.EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-          color: accentColor.shade(0.15),
-          child: pw.Text(
-            title,
-            style: pw.TextStyle(font: fontBold, fontSize: 10, color: primaryColor),
-          ),
+          color: titleBg,
+          padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+          child: pw.Text(title,
+              style: pw.TextStyle(
+                  font: fontBold,
+                  fontSize: 8,
+                  color: PdfColors.white,
+                  letterSpacing: 0.5)),
         ),
         pw.Container(
           width: double.infinity,
           decoration: pw.BoxDecoration(
             border: pw.Border.all(color: PdfColor.fromHex('#DEE2E6')),
-            borderRadius: const pw.BorderRadius.only(
-              bottomLeft: pw.Radius.circular(4),
-              bottomRight: pw.Radius.circular(4),
-            ),
           ),
-          child: pw.Table(
-            columnWidths: {
-              0: const pw.FlexColumnWidth(1.2),
-              1: const pw.FlexColumnWidth(2),
-            },
-            children: rows.asMap().entries.map((entry) {
-              final isEven = entry.key.isEven;
-              final row = entry.value;
-              return pw.TableRow(
-                decoration: pw.BoxDecoration(
-                  color: isEven ? greyLight : PdfColors.white,
+          child: pw.Column(
+            children: rows.asMap().entries.map((e) {
+              final isEven = e.key.isEven;
+              return pw.Container(
+                color: isEven ? greyLight : PdfColors.white,
+                padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 8, vertical: 4),
+                child: pw.Row(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.SizedBox(
+                      width: 58,
+                      child: pw.Text('${e.value.label} :',
+                          style: pw.TextStyle(
+                              font: fontBold,
+                              fontSize: 8,
+                              color: greyText)),
+                    ),
+                    pw.Expanded(
+                      child: pw.Text(e.value.value,
+                          style: pw.TextStyle(
+                              font: font,
+                              fontSize: 8,
+                              color: darkText)),
+                    ),
+                  ],
                 ),
-                children: [
-                  pw.Padding(
-                    padding: const pw.EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 7),
-                    child: pw.Text(
-                      row.label,
-                      style: pw.TextStyle(
-                          font: fontBold, fontSize: 9, color: greyText),
-                    ),
-                  ),
-                  pw.Padding(
-                    padding: const pw.EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 7),
-                    child: pw.Text(
-                      row.value,
-                      style: pw.TextStyle(
-                          font: font, fontSize: 10, color: darkText),
-                    ),
-                  ),
-                ],
               );
             }).toList(),
           ),
@@ -479,19 +549,20 @@ class PdfService {
   }
 
   static PdfColor _statutPdfColor(RequeteStatut statut) {
+    // Couleurs harmonisées avec le drapeau BF
     switch (statut) {
       case RequeteStatut.enAttente:
-        return PdfColor.fromHex('#FF9800');
+        return PdfColor.fromHex('#FCD116'); // jaune BF
       case RequeteStatut.enCours:
-        return PdfColor.fromHex('#2196F3');
+        return PdfColor.fromHex('#FCD116'); // jaune BF
       case RequeteStatut.approuvee:
-        return PdfColor.fromHex('#4CAF50');
+        return PdfColor.fromHex('#009A44'); // vert BF
       case RequeteStatut.rejetee:
-        return PdfColor.fromHex('#F44336');
+        return PdfColor.fromHex('#EF2B2D'); // rouge BF
       case RequeteStatut.audienceProgrammee:
-        return PdfColor.fromHex('#9C27B0');
+        return PdfColor.fromHex('#009A44'); // vert BF
       case RequeteStatut.cloturee:
-        return PdfColor.fromHex('#6C757D');
+        return PdfColor.fromHex('#6C757D'); // gris neutre
     }
   }
 
@@ -512,15 +583,15 @@ class PdfService {
   // RAPPORT PÉRIODIQUE
   // ─────────────────────────────────────────────────────────────────────────
 
-  static Future<void> genererRapport({
+  static Future<Uint8List> genererRapport({
     required List<RequeteModel> requetes,
     required String periode,
     required DateTime dateDebut,
     required DateTime dateFin,
   }) async {
     final pdf = pw.Document();
-    final font = await PdfGoogleFonts.notoSansRegular();
-    final fontBold = await PdfGoogleFonts.notoSansBold();
+    final font = pw.Font.helvetica();
+    final fontBold = pw.Font.helveticaBold();
 
     final fmt = DateFormat('dd/MM/yyyy', 'fr_FR');
     final fmtLong = DateFormat('dd MMMM yyyy', 'fr_FR');
@@ -786,11 +857,7 @@ class PdfService {
       ),
     );
 
-    await Printing.layoutPdf(
-      onLayout: (_) async => pdf.save(),
-      name:
-          'Rapport_FASOBUUDO_${periode.replaceAll(' ', '_')}_${fmt.format(DateTime.now())}.pdf',
-    );
+    return pdf.save();
   }
 }
 

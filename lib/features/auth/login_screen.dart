@@ -153,12 +153,18 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
 
+    final screenH = MediaQuery.of(context).size.height;
+    final screenW = MediaQuery.of(context).size.width;
+    final appBarH = (screenH * 0.24).clamp(150.0, 220.0);
+    final avatarSize = screenW > 400 ? 70.0 : 56.0;
+    final iconSize = screenW > 400 ? 34.0 : 26.0;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            expandedHeight: 200,
+            expandedHeight: appBarH,
             floating: false,
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
@@ -169,15 +175,15 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const SizedBox(height: 40),
+                      const SizedBox(height: 30),
                       Container(
-                        width: 70,
-                        height: 70,
+                        width: avatarSize,
+                        height: avatarSize,
                         decoration: const BoxDecoration(
                           color: Colors.white24,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(_roleIcon, color: Colors.white, size: 34),
+                        child: Icon(_roleIcon, color: Colors.white, size: iconSize),
                       ),
                       const SizedBox(height: 10),
                       Text(

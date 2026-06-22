@@ -22,6 +22,8 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final btnColor = color ?? AppColors.primary;
+    final screenW = MediaQuery.of(context).size.width;
+    final btnH = screenW > 400 ? 52.0 : 46.0;
 
     if (outlined) {
       return OutlinedButton.icon(
@@ -37,7 +39,7 @@ class AppButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           foregroundColor: btnColor,
           side: BorderSide(color: btnColor, width: 1.5),
-          minimumSize: const Size(double.infinity, 52),
+          minimumSize: Size(double.infinity, btnH),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -50,7 +52,7 @@ class AppButton extends StatelessWidget {
       style: ElevatedButton.styleFrom(
         backgroundColor: btnColor,
         foregroundColor: Colors.white,
-        minimumSize: const Size(double.infinity, 52),
+        minimumSize: Size(double.infinity, btnH),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         disabledBackgroundColor: btnColor.withOpacity(0.5),
       ),

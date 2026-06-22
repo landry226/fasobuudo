@@ -1,8 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:camera/camera.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/models/requete_model.dart';
 import '../../core/models/juridiction_model.dart';
@@ -12,6 +13,7 @@ import '../../core/providers/juridiction_provider.dart';
 import '../../core/services/data_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../widgets/app_button.dart';
+
 
 class NouvelleRequeteScreen extends StatefulWidget {
   const NouvelleRequeteScreen({super.key});
@@ -38,12 +40,13 @@ class _NouvelleRequeteScreenState extends State<NouvelleRequeteScreen> {
   // Étape 3 : Requête
   final _titreCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
-  String? _documentPath;
-  String? _documentNom;
+  final List<String> _documentPaths = [];
+  final List<String> _documentNoms = [];
 
   // Upload
   bool _isUploading = false;
   double _uploadProgress = 0.0;
+  int _uploadIndex = 0;
   final _storageService = StorageService();
 
   List<JuridictionModel> get _juridictionsFiltrees {
@@ -54,101 +57,106 @@ class _NouvelleRequeteScreenState extends State<NouvelleRequeteScreen> {
     return filtered.where((j) => j.degree == _degree).toList();
   }
 
-  Future<void> _pickDocument() async {
-    // Afficher le choix entre caméra et fichier
-    final choice = await showModalBottomSheet<String>(
+  /// Affiche un dialogue guidant l'utilisateur vers les paramètres
+  Future<void> _showPermissionDialog(
+      String type, bool permanentlyDenied) async {
+    await showDialog(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      builder: (_) => AlertDialog(
+        title: Row(
           children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Ajouter le document de requête',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.camera_alt, color: AppColors.primary),
-              ),
-              title: const Text('Scanner avec la caméra',
-                  style: TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: const Text('Photographier le document officiel'),
-              onTap: () => Navigator.pop(_, 'camera'),
-            ),
-            const Divider(),
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.statusEnCours.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.folder_open,
-                    color: AppColors.statusEnCours),
-              ),
-              title: const Text('Choisir un fichier',
-                  style: TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: const Text('PDF, image ou document Word'),
-              onTap: () => Navigator.pop(_, 'file'),
-            ),
+            const Icon(Icons.lock_outline, color: AppColors.secondary),
+            const SizedBox(width: 8),
+            Text('Accès $type refusé'),
           ],
         ),
+        content: Text(
+          permanentlyDenied
+              ? 'L\'accès à la $type a été refusé définitivement.\n\n'
+                  'Allez dans Paramètres → Applications → FASO BÛÛDO → '
+                  'Autorisations pour l\'activer manuellement.'
+              : 'L\'application a besoin d\'accéder à la $type pour '
+                  'scanner vos documents.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuler'),
+          ),
+          if (permanentlyDenied)
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context);
+                openAppSettings();
+              },
+              child: const Text('Ouvrir Paramètres'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickFromCamera() async {
+    final status = await Permission.camera.request();
+    if (status.isPermanentlyDenied) {
+      if (mounted) await _showPermissionDialog('caméra', true);
+      return;
+    }
+    if (!status.isGranted) {
+      if (mounted) await _showPermissionDialog('caméra', false);
+      return;
+    }
+    if (!mounted) return;
+
+    // Caméra intégrée : aucune activité Android externe, l'écran reste actif.
+    final path = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => const _InAppCameraPage(),
       ),
     );
 
-    if (choice == null || !mounted) return;
+    if (path != null && mounted) {
+      setState(() {
+        _documentPaths.add(path);
+        _documentNoms.add('scan_requete_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      });
+    }
+  }
 
+  Future<void> _pickFromFile() async {
+    // SAF (Storage Access Framework) ne nécessite aucune permission sur Android 10+.
+    // NE PAS appeler Permission.storage.request() ni Permission.photos.request() :
+    // sur Android 14, Permission.photos ouvre le sélecteur de médias système
+    // (activité plein écran) ce qui tue Flutter en arrière-plan.
     try {
-      if (choice == 'camera') {
-        final picker = ImagePicker();
-        final photo = await picker.pickImage(
-          source: ImageSource.camera,
-          imageQuality: 85,
-          maxWidth: 2048,
-          maxHeight: 2048,
-        );
-        if (photo != null && mounted) {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'odt', 'ods'],
+      );
+      if (result != null && result.files.isNotEmpty && mounted) {
+        final picked = result.files.single;
+        final path = picked.path;
+        if (path != null && mounted) {
           setState(() {
-            _documentPath = photo.path;
-            _documentNom =
-                'scan_requete_${DateTime.now().millisecondsSinceEpoch}.jpg';
+            _documentPaths.add(path);
+            _documentNoms.add(picked.name);
           });
-        }
-      } else {
-        final result = await FilePicker.platform.pickFiles(
-          type: FileType.custom,
-          allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'docx'],
-        );
-        if (result != null && result.files.isNotEmpty && mounted) {
-          setState(() {
-            _documentPath = result.files.single.path;
-            _documentNom = result.files.single.name;
-          });
+        } else if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                  'Fichier inaccessible. Sélectionnez depuis le stockage local.'),
+              duration: Duration(seconds: 4),
+            ),
+          );
         }
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Impossible d\'accéder au document')),
+          const SnackBar(content: Text('Impossible d\'accéder au fichier')),
         );
       }
     }
@@ -168,27 +176,32 @@ class _NouvelleRequeteScreenState extends State<NouvelleRequeteScreen> {
     final user = context.read<AuthProvider>().currentUser!;
     final requeteId = DataService.generateId();
 
-    // Upload du document si sélectionné
-    String? documentUrl;
-    if (_documentPath != null && _documentNom != null) {
+    // Upload des documents si sélectionnés
+    final List<String> documentsUrls = [];
+    if (_documentPaths.isNotEmpty) {
       setState(() {
         _isUploading = true;
         _uploadProgress = 0.0;
+        _uploadIndex = 0;
       });
       try {
-        documentUrl = await _storageService.uploadDocument(
-          uid: user.id,
-          requeteId: requeteId,
-          file: File(_documentPath!),
-          fileName: _documentNom!,
-          onProgress: (p) {
-            if (mounted) setState(() => _uploadProgress = p);
-          },
-        );
+        for (int i = 0; i < _documentPaths.length; i++) {
+          if (mounted) setState(() => _uploadIndex = i);
+          final url = await _storageService.uploadDocument(
+            uid: user.id,
+            requeteId: requeteId,
+            file: File(_documentPaths[i]),
+            fileName: _documentNoms[i],
+            onProgress: (p) {
+              if (mounted) setState(() => _uploadProgress = p);
+            },
+          );
+          documentsUrls.add(url);
+        }
       } catch (e) {
         if (mounted) {
           setState(() => _isUploading = false);
-          _showError('Erreur lors de l\'upload du document');
+          _showError('Erreur upload: $e');
         }
         return;
       }
@@ -205,9 +218,9 @@ class _NouvelleRequeteScreenState extends State<NouvelleRequeteScreen> {
       avocatEmail: user.email,
       titre: _titreCtrl.text.trim(),
       description: _descCtrl.text.trim(),
-      documentPath: _documentPath,
-      documentNom: _documentNom,
-      documentUrl: documentUrl,
+      documentsPaths: List<String>.from(_documentPaths),
+      documentsNoms: List<String>.from(_documentNoms),
+      documentsUrls: documentsUrls,
       juridictionId: _juridiction!.id,
       juridictionNom: _juridiction!.nom,
       ordre: _ordre!,
@@ -272,9 +285,17 @@ class _NouvelleRequeteScreenState extends State<NouvelleRequeteScreen> {
     }
   }
 
+
   bool _isImageFile(String? nom) {
     final ext = nom?.split('.').last.toLowerCase() ?? '';
     return ['jpg', 'jpeg', 'png', 'gif', 'webp'].contains(ext);
+  }
+
+  IconData _docIcon(String? nom) {
+    final ext = nom?.split('.').last.toLowerCase() ?? '';
+    if (ext == 'pdf') return Icons.picture_as_pdf;
+    if (['xls', 'xlsx', 'ods'].contains(ext)) return Icons.table_chart;
+    return Icons.description; // doc, docx, odt
   }
 
   void _showError(String msg) {
@@ -361,9 +382,11 @@ class _NouvelleRequeteScreenState extends State<NouvelleRequeteScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Envoi du document...',
-                          style: TextStyle(
+                        Text(
+                          _documentPaths.length > 1
+                              ? 'Envoi document ${_uploadIndex + 1}/${_documentPaths.length}...'
+                              : 'Envoi du document...',
+                          style: const TextStyle(
                               fontSize: 12,
                               color: AppColors.textSecondary),
                         ),
@@ -422,11 +445,13 @@ class _NouvelleRequeteScreenState extends State<NouvelleRequeteScreen> {
                     child: _currentPage == 2
                         ? AppButton(
                             label: _isUploading
-                                ? 'Envoi du document...'
-                                : 'Soumettre',
+                                ? (_documentPaths.length > 1
+                                    ? 'Envoi ${_uploadIndex + 1}/${_documentPaths.length}...'
+                                    : 'Envoi du document...')
+                                : 'Payer & Soumettre',
                             onPressed: isBusy ? null : _submit,
                             isLoading: provider.isLoading,
-                            icon: const Icon(Icons.send, size: 18),
+                            icon: const Icon(Icons.payment, size: 18),
                           )
                         : AppButton(
                             label: 'Suivant',
@@ -726,142 +751,182 @@ class _NouvelleRequeteScreenState extends State<NouvelleRequeteScreen> {
           ),
           const SizedBox(height: 20),
 
-          _sectionTitle('Document officiel (scan requis)'),
+          _sectionTitle('Documents officiels (scan ou fichier)'),
           const SizedBox(height: 8),
-          // Prévisualisation image si photo prise avec la caméra
-          if (_documentPath != null && _isImageFile(_documentNom)) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Stack(
-                children: [
-                  Image.file(
-                    File(_documentPath!),
-                    width: double.infinity,
-                    height: 200,
-                    fit: BoxFit.cover,
-                  ),
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: GestureDetector(
-                      onTap: () => setState(() {
-                        _documentPath = null;
-                        _documentNom = null;
-                      }),
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: const BoxDecoration(
-                          color: Colors.black54,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.close,
-                            color: Colors.white, size: 18),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 8,
-                    left: 8,
-                    child: GestureDetector(
-                      onTap: _pickDocument,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.black54,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.camera_alt,
-                                color: Colors.white, size: 14),
-                            SizedBox(width: 4),
-                            Text('Reprendre',
-                                style: TextStyle(
-                                    color: Colors.white, fontSize: 12)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _documentNom ?? '',
-              style: const TextStyle(
-                  color: AppColors.primary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500),
-              textAlign: TextAlign.center,
-            ),
-          ] else
-            GestureDetector(
-              onTap: _pickDocument,
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
+
+          // Liste des documents déjà ajoutés
+          if (_documentPaths.isNotEmpty) ...[
+            for (int i = 0; i < _documentPaths.length; i++) ...[
+              if (_isImageFile(_documentNoms[i]))
+                ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: _documentPath != null
-                        ? AppColors.primary
-                        : const Color(0xFFDEE2E6),
-                    width: _documentPath != null ? 2 : 1,
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Icon(
-                      _documentPath != null
-                          ? Icons.check_circle
-                          : Icons.cloud_upload_outlined,
-                      size: 40,
-                      color: _documentPath != null
-                          ? AppColors.primary
-                          : AppColors.textLight,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      _documentPath != null
-                          ? _documentNom ?? 'Document sélectionné'
-                          : 'Appuyer pour scanner ou sélectionner',
-                      style: TextStyle(
-                        color: _documentPath != null
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
-                        fontWeight: _documentPath != null
-                            ? FontWeight.w600
-                            : FontWeight.normal,
-                        fontSize: 14,
+                  child: Stack(
+                    children: [
+                      Image.file(
+                        File(_documentPaths[i]),
+                        width: double.infinity,
+                        height: MediaQuery.of(context).size.height * 0.20,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        errorBuilder: (context, error, _) => Container(
+                          height: MediaQuery.of(context).size.height * 0.20,
+                          color: Colors.grey[100],
+                          child: const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.image_not_supported,
+                                  size: 40, color: Colors.grey),
+                              SizedBox(height: 8),
+                              Text('Aperçu non disponible',
+                                  style: TextStyle(color: Colors.grey)),
+                            ],
+                          ),
+                        ),
                       ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Caméra · PDF · JPG · PNG · DOCX',
-                      style:
-                          TextStyle(color: AppColors.textLight, fontSize: 11),
-                    ),
-                    if (_documentPath != null) ...[
-                      const SizedBox(height: 8),
-                      TextButton.icon(
-                        onPressed: () => setState(() {
-                          _documentPath = null;
-                          _documentNom = null;
-                        }),
-                        icon: const Icon(Icons.delete_outline, size: 16),
-                        label: const Text('Supprimer'),
-                        style: TextButton.styleFrom(
-                            foregroundColor: AppColors.secondary),
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: GestureDetector(
+                          onTap: () => setState(() {
+                            _documentPaths.removeAt(i);
+                            _documentNoms.removeAt(i);
+                          }),
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: const BoxDecoration(
+                              color: Colors.black54,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.close,
+                                color: Colors.white, size: 18),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        bottom: 8,
+                        left: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            _documentNoms[i],
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 11),
+                          ),
+                        ),
                       ),
                     ],
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.05),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.primary, width: 1.5),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(_docIcon(_documentNoms[i]),
+                          color: AppColors.primary, size: 28),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          _documentNoms[i],
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => setState(() {
+                          _documentPaths.removeAt(i);
+                          _documentNoms.removeAt(i);
+                        }),
+                        icon: const Icon(Icons.delete_outline,
+                            color: AppColors.secondary),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 8),
+            ],
+          ],
+
+          // Bouton ajouter un document (toujours visible)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFDEE2E6)),
+            ),
+            child: Column(
+              children: [
+                Icon(
+                  _documentPaths.isEmpty
+                      ? Icons.upload_file_outlined
+                      : Icons.add_circle_outline,
+                  size: 36,
+                  color: AppColors.textLight,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _documentPaths.isEmpty
+                      ? 'Ajouter un document'
+                      : 'Ajouter un autre document',
+                  style: const TextStyle(
+                      color: AppColors.textSecondary, fontSize: 13),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Caméra · PDF · Word · Excel',
+                  style: TextStyle(color: AppColors.textLight, fontSize: 11),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _pickFromCamera,
+                        icon: const Icon(Icons.camera_alt, size: 18),
+                        label: const Text('Caméra'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          side: const BorderSide(color: AppColors.primary),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _pickFromFile,
+                        icon: const Icon(Icons.folder_open, size: 18),
+                        label: const Text('Fichier'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.statusEnCours,
+                          side: const BorderSide(
+                              color: AppColors.statusEnCours),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
-              ),
+              ],
             ),
+          ),
           const SizedBox(height: 16),
 
           // Récapitulatif
@@ -890,6 +955,12 @@ class _NouvelleRequeteScreenState extends State<NouvelleRequeteScreen> {
                   _recapRow('Ordre', _ordre!.shortLabel),
                 if (_degree != null)
                   _recapRow('Degré', _degree!.label),
+                _recapRow(
+                  'Documents',
+                  _documentPaths.isEmpty
+                      ? 'Aucun'
+                      : '${_documentPaths.length} fichier${_documentPaths.length > 1 ? 's' : ''} joint${_documentPaths.length > 1 ? 's' : ''}',
+                ),
               ],
             ),
           ),
@@ -996,8 +1067,8 @@ class _StepIndicator extends StatelessWidget {
                   children: [
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 300),
-                      width: 30,
-                      height: 30,
+                      width: MediaQuery.of(context).size.width > 360 ? 30 : 24,
+                      height: MediaQuery.of(context).size.width > 360 ? 30 : 24,
                       decoration: BoxDecoration(
                         color: isDone
                             ? AppColors.statusApprouvee
@@ -1047,3 +1118,108 @@ class _StepIndicator extends StatelessWidget {
     );
   }
 }
+
+// ─── Écran caméra intégré ─────────────────────────────────────────────────────
+
+class _InAppCameraPage extends StatefulWidget {
+  const _InAppCameraPage();
+
+  @override
+  State<_InAppCameraPage> createState() => _InAppCameraPageState();
+}
+
+class _InAppCameraPageState extends State<_InAppCameraPage> {
+  CameraController? _ctrl;
+  bool _ready = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _initCamera();
+  }
+
+  Future<void> _initCamera() async {
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) {
+        if (mounted) setState(() => _error = 'Aucune caméra disponible');
+        return;
+      }
+      _ctrl = CameraController(cameras.first, ResolutionPreset.high);
+      await _ctrl!.initialize();
+      if (mounted) setState(() => _ready = true);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Erreur caméra : $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _takePicture() async {
+    if (_ctrl == null || !_ctrl!.value.isInitialized) return;
+    try {
+      final xFile = await _ctrl!.takePicture();
+      if (mounted) Navigator.of(context).pop(xFile.path);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur capture : $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        iconTheme: const IconThemeData(color: Colors.white),
+        title: const Text('Prendre une photo',
+            style: TextStyle(color: Colors.white)),
+      ),
+      body: _error != null
+          ? Center(
+              child: Text(_error!,
+                  style: const TextStyle(color: Colors.white)))
+          : !_ready
+              ? const Center(
+                  child: CircularProgressIndicator(color: Colors.white))
+              : Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CameraPreview(_ctrl!),
+                    Positioned(
+                      bottom: 32,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: GestureDetector(
+                          onTap: _takePicture,
+                          child: Container(
+                            width: 72,
+                            height: 72,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white,
+                              border: Border.all(
+                                  color: Colors.white54, width: 4),
+                            ),
+                            child: const Icon(Icons.camera_alt,
+                                size: 36, color: Colors.black87),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+    );
+  }
+}
+
